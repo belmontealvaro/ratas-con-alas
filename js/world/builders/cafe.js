@@ -1,0 +1,57 @@
+// Terraza de café: mesas con sombrilla. Los comensales y sus platos
+// los gestiona el sistema de humanos (ver entities/Humans.js).
+import * as THREE from 'three';
+import { mat, mesh, box, canvasTexture } from '../../core/utils.js';
+import { LAYOUT } from '../layout.js';
+
+export function buildCafe(ctx) {
+  const C = LAYOUT.cafe;
+  const metal = mat(0xb9b9b9, { metalness: 0.7, roughness: 0.35 });
+  const top = mat(0xf1efe8);
+  const umbrellaCols = [0xc0392b, 0xf1efe8, 0x2d6a4f];
+  ctx.anchors.cafeTables = [];
+
+  // Tarima de la terraza
+  const planks = canvasTexture(256, 256, (g, w, h) => {
+    for (let i = 0; i < 8; i++) {
+      const l = 38 + Math.random() * 10;
+      g.fillStyle = `hsl(28,38%,${l}%)`; g.fillRect(0, i * 32, w, 32);
+      g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, i * 32 + 30, w, 2);
+      g.fillRect(Math.random() * w, i * 32, 2, 30);
+    }
+  }, { repeat: [3, 3] });
+  const deck = box(8.5, 0.06, 8.5, new THREE.MeshStandardMaterial({ map: planks, roughness: 0.85 }), { x: C.x - 1, y: 0.03, z: C.z + 0.5, cast: false });
+  ctx.add(deck);
+
+  C.tables.forEach((t, i) => {
+    const TH = 0.75;
+    ctx.add(mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.04, 20), top, { x: t.x, y: TH, z: t.z }));
+    ctx.add(mesh(new THREE.CylinderGeometry(0.035, 0.035, TH, 6), metal, { x: t.x, y: TH / 2, z: t.z }));
+    ctx.add(mesh(new THREE.CylinderGeometry(0.28, 0.3, 0.03, 12), metal, { x: t.x, y: 0.02, z: t.z }));
+    ctx.physics.addCyl(t.x, t.z, 0.45, 0, TH + 0.02, 'cafe-table');
+
+    // Sombrilla
+    const UH = 2.3;
+    ctx.add(mesh(new THREE.CylinderGeometry(0.025, 0.025, UH - TH, 6), metal, { x: t.x, y: TH + (UH - TH) / 2, z: t.z }));
+    const canopy = mesh(new THREE.ConeGeometry(1.35, 0.5, 8, 1, true), mat(umbrellaCols[i % 3], { side: THREE.DoubleSide }),
+      { x: t.x, y: UH + 0.2, z: t.z });
+    ctx.add(canopy);
+    ctx.physics.addCyl(t.x, t.z, 0.5, UH, UH + 0.42, 'umbrella', { solid: false });
+
+    // Sillas (2 por mesa)
+    const seats = [];
+    for (const a of [i * 1.3, i * 1.3 + Math.PI]) {
+      const cx = t.x + Math.cos(a) * 0.75, cz = t.z + Math.sin(a) * 0.75;
+      const ry = Math.atan2(t.x - cx, t.z - cz); // mirando a la mesa
+      const ch = new THREE.Group(); ch.position.set(cx, 0, cz); ch.rotation.y = ry;
+      ch.add(box(0.42, 0.04, 0.42, metal, { y: 0.46 }));
+      ch.add(box(0.42, 0.45, 0.04, metal, { y: 0.7, z: -0.2 }));
+      for (const [lx, lz] of [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]])
+        ch.add(box(0.03, 0.46, 0.03, metal, { x: lx, y: 0.23, z: lz }));
+      ctx.add(ch);
+      ctx.physics.addCyl(cx, cz, 0.22, 0, 0.48, 'chair');
+      seats.push({ x: cx, z: cz, ry, y: 0.48 });
+    }
+    ctx.anchors.cafeTables.push({ x: t.x, z: t.z, topY: TH + 0.02, seats });
+  });
+}

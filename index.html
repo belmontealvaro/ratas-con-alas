@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ratas con Alas</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud">
+  <section class="card stats">
+    <div class="row top">
+      <div><span class="lbl">Puntos</span><strong id="score">0</strong></div>
+      <div class="clockbox"><span class="lbl">Hora</span><strong id="clock">10:00</strong></div>
+    </div>
+    <div class="bar" id="stamina" style="--v:100%"><span class="lbl">Energía</span><i></i></div>
+    <div class="belly"><span class="lbl">Buche</span><div id="belly"></div></div>
+    <div class="row small"><span id="alt">en el suelo</span><span id="carry" hidden></span></div>
+  </section>
+  <ul class="card" id="missions"></ul>
+  <div id="fps" hidden></div>
+  <div id="prompt"></div>
+  <canvas id="minimap" aria-label="Minimapa"></canvas>
+  <div id="beacon"><i></i><span></span></div>
+  <div id="toasts"></div>
+  <div class="hint">H · controles &nbsp; N · mapa &nbsp; L · lluvia &nbsp; P · foto &nbsp; M · sonido &nbsp; Esc · pausa</div>
+  <div id="help" class="card">
+    <h3>Controles</h3>
+    <dl>
+      <dt>W A S D</dt><dd>Andar / dirigir el vuelo</dd>
+      <dt>Ratón</dt><dd>Mirar · en vuelo, mira arriba o abajo para subir o bajar</dd>
+      <dt>Mayús</dt><dd>Correr · turbo en vuelo</dd>
+      <dt>Espacio</dt><dd>Despegar · aletear para subir</dd>
+      <dt>C / Z</dt><dd>Bajar en picado</dd>
+      <dt>F · clic izq.</dt><dd>Cagar</dd>
+      <dt>E · clic der.</dt><dd>Comer, coger, beber, tocar…</dd>
+      <dt>G</dt><dd>Soltar lo que llevas en el pico</dd>
+      <dt>Q</dt><dd>Arrullar: las palomas te siguen</dd>
+      <dt>X</dt><dd>Sentarte a descansar</dd>
+      <dt>Rueda</dt><dd>Acercar / alejar la cámara</dd>
+      <dt>L</dt><dd>Que llueva / que escampe</dd>
+      <dt>N</dt><dd>Mostrar / ocultar el mapa</dd>
+    </dl>
+  </div>
+</div>
+<div id="bubbles"></div>
+
+<div id="overlay" class="show">
+  <div class="panel">
+    <header>
+      <p class="kicker">Simulador de paloma urbana</p>
+      <h1 id="ov-title">Ratas con Alas</h1>
+      <p class="lede">Una plaza de barrio, una fuente, una estatua muy cagable y toda la mañana por delante. Come, vuela, posa tus patitas donde quieras y deja tu huella.</p>
+    </header>
+    <div class="cols">
+      <div>
+        <h2>Tu plumaje</h2>
+        <div id="variants"></div>
+        <h2>Ajustes</h2>
+        <label class="set">Sensibilidad del ratón <input id="set-sens" type="range" min="0.3" max="2.5" step="0.05"></label>
+        <label class="set">Volumen <input id="set-vol" type="range" min="0" max="1" step="0.05"></label>
+        <div class="chks">
+        <label class="chk"><input id="set-inv" type="checkbox"> Invertir eje Y</label>
+        <label class="chk"><input id="set-shadows" type="checkbox"> Sombras</label>
+        <label class="chk"><input id="set-low" type="checkbox"> Resolución baja</label>
+        <label class="chk"><input id="set-fx" type="checkbox"> Efectos de luz</label>
+        <label class="chk"><input id="set-fps" type="checkbox"> Mostrar FPS</label>
+        <label class="chk"><input id="set-inf" type="checkbox"> Caca infinita</label>
+        </div>
+        <p class="note tiny">Si va lento: quita los efectos de luz o las sombras, o baja la resolución.</p>
+      </div>
+      <div>
+        <h2>Cómo se juega</h2>
+        <ul class="keys">
+          <li><kbd>WASD</kbd> andar y dirigir</li>
+          <li><kbd>Ratón</kbd> mirar · subir/bajar volando</li>
+          <li><kbd>Espacio</kbd> despegar y aletear · <kbd>C</kbd> bajar</li>
+          <li><kbd>Mayús</kbd> correr · turbo</li>
+          <li><kbd>F</kbd> o clic: cagar</li>
+          <li><kbd>E</kbd> comer, coger, interactuar</li>
+          <li><kbd>Q</kbd> arrullar · <kbd>X</kbd> sentarse</li>
+        </ul>
+        <p class="note">Para aterrizar, baja sobre cualquier superficie: tejados, balcones, cables, farolas, cabezas… Comer llena el buche, y el buche es tu munición.</p>
+        <p id="stats" class="note"></p>
+        <h2>Misiones cumplidas</h2>
+        <ul id="done"></ul>
+        <button id="reset" class="link">Reiniciar progreso</button>
+      </div>
+    </div>
+    <button id="play">Echar a volar</button>
+    <p id="freelook" class="note center" hidden>Este navegador no deja capturar el ratón aquí. Mueve el ratón para mirar; acerca el cursor a un borde para seguir girando. Esc pausa.</p>
+  </div>
+</div>
+
+<div id="loading">Construyendo la plaza…</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

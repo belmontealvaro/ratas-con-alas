@@ -17,7 +17,7 @@ export class Minimap {
     this.base = this._drawBase(dpr);
     this._t = 0;
     addEventListener('keydown', (e) => {
-      if (e.code === 'KeyN' && game.started && !game.paused) this.canvas.classList.toggle('off');
+      if (e.code === 'KeyN' && !e.repeat && !e.ctrlKey && !e.metaKey && game.started && !game.paused) this.canvas.classList.toggle('off');
     });
   }
 
@@ -67,8 +67,7 @@ export class Minimap {
     for (const c of G.cars?.list || []) dot(c.pos.x, c.pos.z, 2.6, '#f2b84b');
     for (const c of G.cats?.list || []) dot(c.pos.x, c.pos.z, 2.6, '#ff7a3a');
     // objetivo de misión
-    const m = G.missions?.active.find((x) => x.where);
-    const w = m && m.where(G);
+    const w = G.hud?.indicador.objetivo?.sitio;
     if (w) {
       let [px, py] = this._p(w.x, w.z);
       // si está fuera, pegado al borde

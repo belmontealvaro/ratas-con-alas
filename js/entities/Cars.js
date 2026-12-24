@@ -6,6 +6,7 @@ import { LAYOUT, MAPA } from '../world/layout.js';
 import { mat, box, mesh, damp, pick, rand } from '../core/utils.js';
 import { G } from '../graficos/registro.js';
 
+const _l = new THREE.Vector3();
 const COLORS = [0xc0392b, 0x2e86c1, 0xf4d03f, 0xecf0f1, 0x27ae60, 0x34495e, 0xe67e22, 0x8e44ad];
 
 // Recorrido: rectángulo con esquinas redondeadas, sentido antihorario visto desde arriba
@@ -18,7 +19,9 @@ function buildLane() {
   seg(x0, z1 - r, x0, z0 + r, 20); arc(x0 + r, z0 + r, Math.PI, 6);
   seg(x0 + r, z0, x1 - r, z0, 20); arc(x1 - r, z0 + r, -Math.PI / 2, 6);
   seg(x1, z0 + r, x1, z1 - r, 20); arc(x1 - r, z1 - r, 0, 6);
-  return new THREE.CatmullRomCurve3(pts, true);
+  const curva = new THREE.CatmullRomCurve3(pts, true);
+  curva.arcLengthDivisions = 1500;      // con las 200 de serie el coche iba a tirones
+  return curva;
 }
 
 class Car {
@@ -35,6 +38,7 @@ class Car {
     this.honkT = 0;
     this.splats = 0;
     this.delta = new THREE.Vector3();
+    this._v = new THREE.Vector3();
     this.roofY = 1.45;
 
     this.target = {
@@ -54,7 +58,7 @@ class Car {
       topAt: (x, z, yMax) => {
         const top = this.roofY;
         if (top > yMax) return null;
-        return this._localInside(new THREE.Vector3(x, top - 0.1, z), 0) ? top : null;
+        return this._localInside(this._v.set(x, top - 0.1, z), 0) ? top : null;
       },
       onLand: () => this.game.events.emit('ride-car', { car: this }),
     };
@@ -62,7 +66,7 @@ class Car {
   }
 
   _localInside(p, pad) {
-    const l = this.group.worldToLocal(p.clone());
+    const l = this.group.worldToLocal(_l.copy(p));
     return Math.abs(l.x) < 0.85 + pad && Math.abs(l.z) < 2.0 + pad && l.y > 0.2 && l.y < 1.45 + pad &&
       (l.y < 0.85 || Math.abs(l.z + 0.2) < 1.05 + pad);
   }
@@ -86,7 +90,7 @@ class Car {
       g.add(box(0.3, 0.14, 0.05, lightF, { x, y: 0.62, z: 2.0, cast: false }));
       g.add(box(0.3, 0.14, 0.05, lightB, { x, y: 0.62, z: -2.0, cast: false }));
     }
-    this.brake = lightB;
+    this.brake = g.children.at(-1).material = g.children.at(-3).material = lightB.clone();    // la suya: el material de mat() es de todos
     return g;
   }
 
@@ -111,14 +115,19 @@ class Car {
     }
     // peatones en la calzada delante
     for (const h of this.game.humans?.list || []) {
-      if (h.seat) continue;
+      if (h.seat || h.away) continue;
       if (!MAPA.enCalzada(h.pos.x, h.pos.z)) continue;
       const d = ahead.distanceTo(h.pos);
       if (d < 4.5 || here.distanceTo(h.pos) < 3) want = 0;
     }
     // la paloma en mitad de la carretera: pitar
     const p = this.game.player;
-    if (p.pos.y < 0.4 && ahead.distanceTo(p.pos) < 3) { this.honk(); want = Math.min(want, 2); }
+    if (p.pos.y < 0.4) {
+      if (ahead.distanceTo(p.pos) < 3) { this.honk(); want = Math.min(want, 2); }
+      // ya la tiene delante del morro: parar del todo
+      const l = this.group.worldToLocal(this._v.copy(p.pos));
+      if (l.z > 0 && l.z < CONFIG.cars.pararAnte && Math.abs(l.x) < 1.3) { this.honk(); want = 0; }
+    }
 
     this.speed = damp(this.speed, want, want < this.speed ? 4 : 1.2, dt);
     this.brake.emissiveIntensity = want < this.speed - 0.5 ? 2.2 : 0.4;

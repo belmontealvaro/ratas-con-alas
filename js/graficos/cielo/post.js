@@ -6,13 +6,14 @@ import { IMAGEN } from './ajustes.js';
 import { VERT, AO, FILTRO_AO, BAJA, SUBE, REVELADO } from './glslPost.js';
 import { damp, lerp } from '../../core/utils.js';
 
-const NIVELES = 5, FPS_META = { alto: 52, ultra: 32 };
+const NIVELES = 5;
 
 export class Posprocesado {
   constructor(game, Q, cielo) {
     this.game = game; this.cielo = cielo; this.Q = Q;
     this.enabled = game.settings.postfx !== false;
-    this.escala = 1; this.lento = 0; this.sobrado = 0;
+    this.escala = 1; this.lento = this.sobrado = this.descanso = 0;
+    this.desdeSubida = Infinity; this.espera = IMAGEN.resolucion.subir;
     const r = game.renderer;
     r.toneMapping = THREE.AgXToneMapping;       // si se apagan los efectos, revela el propio three
     this.muestras = Math.min(4, r.capabilities.maxSamples);
@@ -67,17 +68,29 @@ export class Posprocesado {
     this._resolucion(dt);
   }
 
-  // Si el equipo no llega, baja la resolución interna a pasos (y la recupera si sobra)
+  // Si el equipo no llega, baja la resolución interna a pasos (y la recupera si sobra).
+  // Con pantalla de 60 Hz nunca se ven más de 60 fps: basta con llegar ahí para probar a
+  // subir; si al subir vuelve a ir lento, la siguiente prueba tarda el doble.
   _resolucion(dt) {
-    const g = this.game, meta = FPS_META[this.Q.id] ?? 45;
+    const g = this.game, R = IMAGEN.resolucion, meta = R.fps[this.Q.id] ?? 45;
     if (!g.started || g.paused || document.hidden || !g.fps) return;
+    this.desdeSubida += dt;
+    if ((this.descanso -= dt) > 0) return;
     this.lento = g.fps < meta ? this.lento + dt : 0;
-    this.sobrado = g.fps > meta * 1.45 ? this.sobrado + dt : 0;
-    const antes = this.escala;
-    if (this.lento > 2.5) this.escala = Math.max(IMAGEN.escalaMin, this.escala - 0.1);
-    else if (this.sobrado > 12) this.escala = Math.min(1, this.escala + 0.1);
-    if (antes !== this.escala) { this.lento = this.sobrado = 0; this.resize(); }
+    this.sobrado = g.fps > Math.min(meta * 1.45, R.techoFps) ? this.sobrado + dt : 0;
+    if (this.lento > R.bajar) {
+      if (this.previo && g.fps < this.previo.fps * R.mejora) {      // bajar no ayuda (procesador o pantalla lenta): se deshace
+        this._escala(this.previo.escala); this.previo = null; this.descanso = R.descanso;
+        return;
+      }
+      if (this.desdeSubida < R.subir) this.espera = Math.min(R.subirMax, this.espera * 2);
+      this.previo = this.escala > R.min ? { fps: g.fps, escala: this.escala } : null;
+      this._escala(Math.max(R.min, this.escala - 0.1));
+    } else if (this.sobrado > this.espera && this.escala < 1) { this.previo = null; this.desdeSubida = 0; this._escala(Math.min(1, this.escala + 0.1)); }
+    else if (g.fps >= meta) this.previo = null;
   }
+
+  _escala(v) { this.lento = this.sobrado = 0; if (v !== this.escala) { this.escala = v; this.resize(); } }
 
   _pasa(material, destino) {
     this.quad.material = material; this.game.renderer.setRenderTarget(destino); this.quad.render(this.game.renderer);

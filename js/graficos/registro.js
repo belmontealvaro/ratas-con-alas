@@ -18,6 +18,6 @@ export function cambiarGraficos(game, nuevo) {
   if (nuevo === Q.id || !NIVELES[nuevo]) return;
   game.settings.graficos = nuevo;
   game.saveSettings();
-  const u = new URL(location.href); u.searchParams.delete('graficos');
+  const u = new URL(location.href); u.searchParams.delete('graficos'); u.hash = '';
   location.href = u.href;
 }

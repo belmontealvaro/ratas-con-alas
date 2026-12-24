@@ -5,6 +5,8 @@ import { CONFIG, PHRASES } from '../../../config.js';
 import { LAYOUT } from '../../../world/layout.js';
 import { rand, chance } from '../../../core/utils.js';
 
+const MANO = 1;      // altura desde la que tira
+
 export const feeder = {
   model: { granny: true },
   home: 'vanish',
@@ -36,10 +38,11 @@ export const feeder = {
     }
     const n = 4 + Math.floor(Math.random() * 5);
     for (let i = 0; i < n; i++) {
-      // velocidad horizontal ≈ distancia / tiempo de vuelo (~0.5 s)
-      const v = dir.clone().multiplyScalar(dist !== null ? dist / 0.5 * rand(0.8, 1.1) : rand(1.2, 3.2));
-      v.x += rand(-1.2, 1.2); v.z += rand(-1.2, 1.2); v.y = rand(1.5, 2.8);
-      h.game.items.spawn(chance(0.5) ? 'crumb' : 'seeds', { x: h.pos.x, y: 1.0, z: h.pos.z }, false, v);
+      const vy = rand(1.5, 2.8), vuelo = (vy + Math.sqrt(vy * vy + 2 * 9.8 * MANO)) / 9.8;    // s hasta tocar el suelo
+      const v = dir.clone().multiplyScalar(dist !== null ? dist / vuelo * rand(0.85, 1.1) : rand(1.2, 3.2));
+      const abre = dist !== null ? 0.6 : 1.2;
+      v.x += rand(-abre, abre); v.z += rand(-abre, abre); v.y = vy;
+      h.game.items.spawn(chance(0.5) ? 'crumb' : 'seeds', { x: h.pos.x, y: MANO, z: h.pos.z }, false, v);
     }
     if (chance(0.25)) h.say(PHRASES.feeder, 2);
     h.game.events.emit('feeder-throw', { pos: h.pos.clone() });

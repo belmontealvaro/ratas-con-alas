@@ -58,7 +58,7 @@ const M = new THREE.Matrix4(), M1 = new THREE.Matrix4(), M2 = new THREE.Matrix4(
 class EsqueletoGato extends THREE.Skeleton {
   constructor(o) {
     super([]);
-    this.o = o; this.previo = [0, 0, 0, 0]; this.sube = [0, 0, 0, 0];
+    this.o = o; this.previo = [0, 0, 0, 0]; this.sube = [0, 0, 0, 0]; this.antes = 0;
     this.boneMatrices = new Float32Array(16 * 16 * 4);
     this.boneTexture = new THREE.DataTexture(this.boneMatrices, 16, 16, THREE.RGBAFormat, THREE.FloatType);
   }
@@ -76,11 +76,12 @@ class EsqueletoGato extends THREE.Skeleton {
     M.multiplyMatrices(cuello.matrix, head.matrix).multiply(nivel).multiply(M1.makeTranslation(0, -EJES.cabeza[0], -EJES.cabeza[1])); this._pon(HUESOS.cabeza, M);
     const T = new THREE.Matrix4();
     tail.forEach((s, i) => { s.updateMatrix(); T.multiply(s.matrix); this._pon(HUESOS.cola + i, M.copy(T).multiply(M1.makeTranslation(0, -COLA_GATO.y, -COLA_GATO.z + i * COLA_GATO.paso))); });
+    const ahora = performance.now(), dt = THREE.MathUtils.clamp((ahora - this.antes) / 1000, 0.004, 0.05); this.antes = ahora;
     const enAire = grupo.position.y > 0.03;
     legs.forEach((l, q) => {
       const P = PATAS[q >> 1], sg = q % 2 ? 1 : -1, x = sg * P.x, giro = l.rotation.x;
-      const avanza = this.previo[q] - giro; this.previo[q] = giro;                    // hacia delante = pata en el aire
-      this.sube[q] += ((avanza > 0.004 ? Math.min(1, avanza * 9) : 0) - this.sube[q]) * 0.35;
+      const avanza = (this.previo[q] - giro) / dt; this.previo[q] = giro;             // rad/s; hacia delante = pata en el aire
+      this.sube[q] += ((avanza > 0.24 ? Math.min(1, avanza * 0.15) : 0) - this.sube[q]) * (1 - Math.exp(-26 * dt));
       let z = P.z - Math.sin(giro) * 0.155, y = 0.020 - alto + this.sube[q] * 0.035;
       if (enAire) { z = P.z + (q < 2 ? 0.13 : -0.12); y = q < 2 ? 0.13 : 0.06; }
       const dy = y - P.y, dz = z - P.z, d = Math.min(Math.hypot(dy, dz), P.a + P.b - 0.002), dir = Math.atan2(dz, -dy);

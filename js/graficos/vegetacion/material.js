@@ -5,7 +5,8 @@ import * as THREE from 'three';
 
 const BASE = 'assets/vegetacion/', NUM_CAPAS = 5;
 const CLARO = 1.45;   // aclarado de las hojas: las fotos horneadas ya llevan su sombra propia
-export const uni = { uT: { value: 0 }, uViento: { value: 1 } };
+const DESPEJE = [0.22, 0.42];   // m alrededor de la línea cámara-paloma: hojas invisibles / enteras
+export const uni = { uT: { value: 0 }, uJugador: { value: new THREE.Vector4() }, uViento: { value: 1 } };
 
 const cargar = (url) => new THREE.TextureLoader().loadAsync(BASE + url);
 
@@ -71,8 +72,19 @@ float alfaHoja(float a){                   // compensa que los mipmaps «adelgac
   return a * (1. + max(0., .5 * log2(max(dot(dx, dx), dot(dy, dy)))) * .28);
 }`;
 
+// Las hojas que se cruzan entre la cámara y la paloma (o rozan la cámara) se aclaran:
+// posarse dentro de una copa no deja al jugador a ciegas. uJugador.w = 0 lo apaga.
+const FRAG_DESPEJA = `
+uniform vec4 uJugador;
+float despeja(vec3 p) {
+  vec3 j = (viewMatrix * vec4(uJugador.xyz, 1.)).xyz;
+  float t = dot(p, j) / max(dot(j, j), 1e-3);
+  float tapa = (1. - smoothstep(DESPEJE_A, DESPEJE_B, length(p - j * t))) * step(0., t) * (1. - smoothstep(.9, 1.02, t));
+  return 1. - uJugador.w * max(tapa, 1. - smoothstep(.3, .55, length(p)));
+}`;
+
 function parchear(m, texs, extra) {
-  m.defines = { ...m.defines, TAM_X: texs.hojas.image.width.toFixed(1), TAM_Y: texs.hojas.image.height.toFixed(1), CLARO: CLARO.toFixed(2), ...extra?.defines };
+  m.defines = { ...m.defines, TAM_X: texs.hojas.image.width.toFixed(1), TAM_Y: texs.hojas.image.height.toFixed(1), CLARO: CLARO.toFixed(2), DESPEJE_A: DESPEJE[0].toFixed(2), DESPEJE_B: DESPEJE[1].toFixed(2), ...extra?.defines };
   const profundidad = !!m.isMeshDepthMaterial;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uni, extra?.uniforms, { tHoja: { value: texs.hojas } }, profundidad ? {} : { tHojaN: { value: texs.hojasN }, tCapa: { value: texs.capas }, tCapaN: { value: texs.capasN } });
@@ -94,10 +106,10 @@ function parchear(m, texs, extra) {
        #ifdef CESPED
         { vec4 t = texture2D(tHoja, vUvH); if (alfaHoja(t.a) < .45) discard; diffuseColor.rgb *= t.rgb * CLARO; }
        #else
-        if (hoja) { vec4 t = textureGrad(tHoja, vUvH, gx, gy); float a = alfaHoja(t.a); a = saturate((a - .5) / max(fwidth(a), 1e-3) + .5); if (a < .02) discard; diffuseColor.a = a; diffuseColor.rgb *= t.rgb * CLARO; capaN = textureGrad(tHojaN, vUvH, gx, gy).xyz; }
+        if (hoja) { vec4 t = textureGrad(tHoja, vUvH, gx, gy); float a = alfaHoja(t.a); a = saturate((a - .5) / max(fwidth(a), 1e-3) + .5) * despeja(-vViewPosition); if (a < .02) discard; diffuseColor.a = a; diffuseColor.rgb *= t.rgb * CLARO; capaN = textureGrad(tHojaN, vUvH, gx, gy).xyz; }
         else { vec3 c = vec3(vUvH, floor(vCapa + .5)); diffuseColor.rgb *= textureGrad(tCapa, c, gx, gy).rgb; capaN = textureGrad(tCapaN, c, gx, gy).xyz; }
        #endif`)
-      .replace('#include <common>', '#include <common>\nuniform sampler2D tHojaN; uniform mediump sampler2DArray tCapa, tCapaN;')
+      .replace('#include <common>', '#include <common>\n' + FRAG_DESPEJA + '\nuniform sampler2D tHojaN; uniform mediump sampler2DArray tCapa, tCapaN;')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = hoja ? roughness : clamp(capaN.b, .35, 1.);')
       .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
       .replace('#include <normal_fragment_maps>', `#ifndef CESPED

@@ -13,6 +13,9 @@ import { mat, box, mesh, rand, pick, damp, dampAngle, clamp, chance } from '../c
 
 const C = CONFIG.cats;
 const Z = MAPA.gato;
+const CADENCIA = 6;                      // pasos por segundo como mucho
+const PATA = G.paloma ? 0.155 : 0.2;     // largo de la pata del modelo
+const enAgua = (p) => p.inWater || p.surfaceTag === 'fountain-water';     // ahí no se mete
 
 class Cat {
   constructor(mgr, i) {
@@ -93,9 +96,9 @@ class Cat {
 
   _pickPrey() {
     const g = this.game;
-    const cands = g.npcs.list.filter((n) => n.state !== 'fly' && n.pos.y < 0.3);
+    const cands = g.npcs.list.filter((n) => n.state !== 'fly' && n.pos.y < 0.3 && !enAgua(n));
     const p = g.player;
-    if (g.started && p.state === 'ground' && p.pos.y < 0.3) cands.push(p);
+    if (g.started && p.state === 'ground' && p.pos.y < 0.3 && !enAgua(p)) cands.push(p);
     let best = null, bd = C.sight;
     for (const c of cands) {
       if (!enRect(Z.limite, c.pos.x, c.pos.z, -0.5)) continue;
@@ -106,9 +109,11 @@ class Cat {
     return best;
   }
 
+  _frenar(dt, k = 13) { this.vel.x = damp(this.vel.x, 0, k, dt); this.vel.z = damp(this.vel.z, 0, k, dt); }
+
   _move(dt, tx, tz, speed) {
     const dx = tx - this.pos.x, dz = tz - this.pos.z, d = Math.hypot(dx, dz);
-    if (d < 0.05) return d;
+    if (d < 0.05) { this._frenar(dt); return d; }
     const s = Math.min(speed, d * 4);
     this.vel.x = damp(this.vel.x, (dx / d) * s, 8, dt);
     this.vel.z = damp(this.vel.z, (dz / d) * s, 8, dt);
@@ -122,7 +127,7 @@ class Cat {
     let crouch = 0;
     switch (this.state) {
       case 'idle': {
-        this.vel.multiplyScalar(0.8);
+        this._frenar(dt);
         if (this.timer <= 0) {
           this.prey = this._pickPrey();
           if (this.prey && chance(g.day?.isNight ? 0.9 : 0.6)) { this.state = 'stalk'; this.timer = 14; this.warned = false; }
@@ -137,7 +142,7 @@ class Cat {
       }
       case 'stalk': {
         const p = this.prey;
-        if (!p || (p.state === 'fly') || (p.flying) || p.pos.y > 0.3 || this.timer <= 0) { this.state = 'idle'; this.timer = rand(2, 5); break; }
+        if (!p || (p.state === 'fly') || (p.flying) || p.pos.y > 0.3 || enAgua(p) || this.timer <= 0) { this.state = 'idle'; this.timer = rand(2, 5); break; }
         crouch = 1;
         const d = this._move(dt, p.pos.x, p.pos.z, 0.55);
         if (p === g.player && d < 5 && !this.warned) {
@@ -148,9 +153,9 @@ class Cat {
         if (d < C.pounceDist) {
           this.state = 'pounce';
           const dir = new THREE.Vector3(p.pos.x - this.pos.x, 0, p.pos.z - this.pos.z);
-          const T = (2 * 2.6) / 14;                      // tiempo de vuelo del salto
+          const T = 2 * C.pounceUp / C.gravity;          // tiempo de vuelo del salto
           dir.multiplyScalar(1 / T);
-          this.vel.set(dir.x, 2.6, dir.z);
+          this.vel.set(dir.x, C.pounceUp, dir.z);
           this.timer = 0.8;
           g.audio?.hiss?.(this.pos);
         }
@@ -159,7 +164,7 @@ class Cat {
         break;
       }
       case 'pounce': {
-        this.vel.y -= 14 * dt;
+        this.vel.y -= C.gravity * dt;
         crouch = -0.5;
         const p = this.prey;
         if (p && Math.hypot(p.pos.x - this.pos.x, p.pos.z - this.pos.z) < 0.32 && Math.abs(p.pos.y - this.pos.y) < 0.6) this._catch(p);
@@ -174,19 +179,22 @@ class Cat {
       }
       case 'flee': {
         const d = this._move(dt, this.goal.x, this.goal.z, 4.2);
-        if (d < 0.5) this.vel.multiplyScalar(0.5);
+        if (d < 0.5) this._frenar(dt, 40);
         if (this.timer <= 0) { this.state = 'walk'; this.goal = { x: this.home.x, z: this.home.z }; this.timer = 15; }
         break;
       }
       case 'eat': {
-        this.vel.multiplyScalar(0.8);
+        this._frenar(dt);
         if (this.timer <= 0) { this.state = 'idle'; this.timer = rand(5, 10); }
         break;
       }
     }
 
+    // si caza o se asusta en pleno salto, termina de caer
+    if (this.state !== 'pounce') this.vel.y = this.pos.y > 0 ? this.vel.y - C.gravity * dt : 0;
     this.pos.addScaledVector(this.vel, dt);
-    if (this.state !== 'pounce') this.pos.y = 0;
+    if (this.state !== 'pounce' && this.pos.y < 0) this.pos.y = 0;
+    g.world.physics.resolve(this.pos, 0.14, 0.35, 0.1, this.vel);      // bancos, sillas, árboles
     // fuera de la fuente, estatua y quiosco
     for (const { x: ox, z: oz, r } of Z.evita) {
       const d = Math.hypot(this.pos.x - ox, this.pos.z - oz);
@@ -196,11 +204,12 @@ class Cat {
 
     // animación
     const sp = Math.hypot(this.vel.x, this.vel.z);
-    this.phase += sp * dt * 9;
+    const abre = Math.min(1, sp) * 0.7;
+    if (abre > 0.001) this.phase += Math.min(CADENCIA, sp / (4 * PATA * Math.sin(abre))) * Math.PI * 2 * dt;    // zancada = lo que da la pata: no patina
     this.crouch = damp(this.crouch, crouch, 6, dt);
     this.model.rotation.y = this.yaw;
     this.rig.position.y = -this.crouch * 0.09;
-    this.legs.forEach((l, i) => { l.rotation.x = Math.sin(this.phase + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI / 2 : 0)) * Math.min(1, sp) * 0.7; });
+    this.legs.forEach((l, i) => { l.rotation.x = Math.sin(this.phase + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI / 2 : 0)) * abre; });
     const t = g.time;
     this.tail.forEach((s, i) => {
       s.rotation.x = i === 0 ? -0.9 + this.crouch * 0.7 : 0.25;

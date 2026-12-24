@@ -48,6 +48,8 @@ export class Cielo {
     this.quad = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: this.u, toneMapped: false,
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: ENTORNO_FRAG }));
     this.pmrem = new THREE.PMREMGenerator(game.renderer);
+    // Al recuperar un contexto WebGL perdido, lo pintado en la tarjeta ya no está: se rehace
+    game.canvas.addEventListener('webglcontextrestored', () => { this.alturas.cpu = null; this._h = undefined; });
     this._c = Array.from({ length: 6 }, () => new THREE.Color());
     this._d = new THREE.Vector3();
   }
@@ -73,11 +75,12 @@ export class Cielo {
     const g = this.game, w = g.weather, nublado = w?.cloud || 0, lluvia = w?.rain || 0;
     if (!this.alturas.cpu) {
       this.alturas.hacer(); this.sol.ponerAlturas(this.alturas.rt);
-      this.lluvia = new Lluvia(g, g.nivel, this.alturas.rt.texture);
+      this.lluvia ||= new Lluvia(g, g.nivel, this.alturas.rt.texture);
     }
     const camSalto = !this._cam || this._cam.distanceToSquared(g.camera.position) > 25;
     (this._cam ||= new THREE.Vector3()).copy(g.camera.position);
-    const salto = this._h === undefined || Math.abs(h - this._h) > 0.05 || Math.abs(nublado - this._nub) > 0.1;
+    const dh = Math.abs(h - this._h);   // a medianoche pasa de 24 a 0 sin que sea un salto
+    const salto = this._h === undefined || Math.min(dh, 24 - dh) > 0.05 || Math.abs(nublado - this._nub) > 0.1;
     this._h = h; this._nub = nublado;
     this._direcciones(h);
     const [luz, cHor, cSolHor, amb, tmp, reb] = this._c;
@@ -155,6 +158,10 @@ export class Cielo {
     const meta = Math.min(EXPOSICION.max, EXPOSICION.base * (4.6 / Math.max(total, 1e-3)) ** EXPOSICION.curva) * (1 + EXPOSICION.techo * (1 - this.techo) * (1 - noche * 0.7)) * (1 - 0.18 * lluvia * (1 - noche));
     this.exposicion = instante ? meta : damp(this.exposicion, meta, EXPOSICION.velocidad, dt);
     g.renderer.toneMappingExposure = this.exposicion;
+    const [vx, vz] = LUZ.nubeViento;
+    DATOS[16] = lerp(1, LUZ.propia, noche) / Math.max(1, this.exposicion);
+    DATOS[17] = conSol ? LUZ.nubeSombra * suave(this.dirSol.y, 0.1, 0.35) * (1 - suave(nublado, 0.15, 0.7)) : 0;
+    DATOS[18] += vx * dt; DATOS[19] += vz * dt;
 
     this.lluvia.update(dt, lluvia, g.camera.position, tmp.copy(amb).multiplyScalar(1.5).addScalar(0.03 * farola));
   }

@@ -10,6 +10,8 @@ export const LUZ = {
   nocheHorizonte: [0.0150, 0.0118, 0.0100],   // resplandor de la ciudad
   suelo: [0.34, 0.31, 0.27],                  // color medio de suelos y fachadas (rebotes)
   rebote: 0.42,        // luz que entra rebotada bajo techo (0 = negro)
+  propia: 0.6,         // brillo de noche de mira, corazones y partículas (1 = como de día)
+  nubeSombra: 0.4, nubeMetros: 34, nubeViento: [0.9, 0.35],   // sombra de nubes: fuerza, tamaño (m) y deriva (m/s)
   reflejoTecho: 0.28,  // reflejos del cielo que quedan bajo techo
 };
 export const EXPOSICION = {
@@ -30,6 +32,7 @@ export const IMAGEN = {
   brillo: { dia: 0.03, noche: 0.07 }, vineta: 0.2,
   contraste: 1.5, saturacion: 1.14,          // sobre AgX, que de por sí es plano
   ao: { radio: 0.55, fuerza: 1.25, muestras: 12 },
-  escalaMin: 0.62,                            // resolución mínima si faltan fotogramas
+  // resolución interna que se adapta: baja si no llega a `fps` durante `bajar` s y sube tras `subir` s holgados
+  resolucion: { min: 0.62, fps: { alto: 52, ultra: 32 }, techoFps: 57, bajar: 2.5, subir: 12, subirMax: 240, mejora: 1.03, descanso: 300 },
 };
 export const LLUVIA = { gotas: { alto: 3500, ultra: 6000 }, ondas: { alto: 260, ultra: 500 }, caja: 22, alto: 16 };

@@ -59,7 +59,7 @@ const LAYOUT = {
     { x: -6, z: 25.4 }, { x: 17, z: 25.4 }, { x: -52, z: 25.4 }, { x: -76, z: 25.4 },
     { x: -19, z: -24 }, { x: 32.3, z: -20 }, { x: -40, z: -66 }, { x: -20, z: -66 }, { x: -22.4, z: -40 }, { x: 32.3, z: 20 },
   ],
-  bins: [{ x: 4.2, z: 25 }, { x: -19.6, z: -35.6 }, { x: -44, z: 24.8 }, { x: -31, z: -64 }],
+  bins: [{ x: 4.2, z: 25.5 }, { x: -19.6, z: -35.6 }, { x: -44, z: 25.5 }, { x: -29.1, z: -64 }],
 
   mesasPatio: [{ x: -6.8, z: 0, giro: Math.PI / 2 }, { x: 6.8, z: -2.6, giro: Math.PI / 2 }, { x: 6.8, z: 2.6, giro: Math.PI / 2 }],
   mesasTerraza: [
@@ -68,23 +68,23 @@ const LAYOUT = {
   pergolas: [{ x0: -18.5, x1: -12.5, z0: -34.5, z1: -28.5 }, { x0: 1.5, x1: 8, z0: -34.5, z1: -28.5 }, { x0: -4, x1: 3, z0: -23.5, z1: -18 }],
 
   carLane: { x0: -93.5, x1: 36.5, z0: -97.5, z1: 29.5, cornerR: 5 },
-  busker: { x: -40, z: 23.2, ry: 0 },
+  busker: { x: -43.5, z: 22.5, ry: 0 },      // en la acera, sin tapar el paso ni la entrada del aparcamiento
   spawn: { x: 3.2, z: 3.2 },
 };
 
 // ---------- Caminos ----------
 // 'square' = acera de la manzana, 'sidewalk' = acera de enfrente (por ahí se van a casa)
 const CAMINOS = crearGrafo({
-  s1: [-87.5, 24, 'square'], s2: [-60, 24, 'square'], s3: [-31, 24, 'square'], s4: [0, 24, 'square'], s5: [30, 24, 'square'],
+  s1: [-88, 24, 'square'], s2: [-60, 24, 'square'], s3: [-31, 24, 'square'], s4: [0, 24, 'square'], s5: [30, 24, 'square'],
   e1: [30, -10, 'square'], e2: [30, -52, 'square'], e3: [30, -91.5, 'square'],
-  n1: [-31, -91.5, 'square'], n2: [-87.5, -91.5, 'square'],
-  o1: [-87.5, -48, 'square'], o2: [-87.5, -5, 'square'],
+  n1: [-31, -91.5, 'square'], n2: [-88, -91.5, 'square'],
+  o1: [-88, -48, 'square'], o2: [-88, -5, 'square'],
   zs1: [0, 35, 'sidewalk'], zs2: [30, 35, 'sidewalk'], zs3: [-60, 35, 'sidewalk'],
   ze1: [42, -10, 'sidewalk'], ze2: [42, -52, 'sidewalk'], zo1: [-99, -5, 'sidewalk'], zo2: [-99, -48, 'sidewalk'],
   p1: [-31, -75, 'parque'], p2: [-31, -61, 'parque'], p3: [-60, -75, 'parque'], p4: [-1, -61, 'parque'], p5: [30, -61, 'square'],
   // Zaguán y patio (alrededor de la fuente)
   z1: [0, 13, 'patio'], z2: [0, 6.5, 'patio'], z3: [0, 3.6, 'patio'],
-  pa: [-3.3, 3.3, 'patio'], pb: [-3.3, -3.3, 'patio'], pc: [3.3, -3.3, 'patio'], pd: [3.3, 3.3, 'patio'],
+  pa: [-3.1, 3.1, 'patio'], pb: [-3.1, -3.1, 'patio'], pc: [3.1, -3.1, 'patio'], pd: [3.1, 3.1, 'patio'],
 }, [
   ['s1', 's2'], ['s2', 's3'], ['s3', 's4'], ['s4', 's5'], ['s5', 'e1'], ['e1', 'e2'], ['e2', 'p5'], ['p5', 'e3'],
   ['e3', 'n1'], ['n1', 'n2'], ['n2', 'o1'], ['o1', 'o2'], ['o2', 's1'],
@@ -114,9 +114,10 @@ export const residencia = {
   ninos: { nacen: LAYOUT.pista, corren: LAYOUT.pista, persiguen: LAYOUT.pista, evitan: [] },
   gato: { casa: { x: 11, z: -26 }, pasea: { x0: -18, x1: 12, z0: -28, z1: -24.5 }, limite: { x0: -19, x1: 12.5, z0: -35, z1: -17 }, evita: [] },
   palomas: {
-    nacen: [{ x0: -3.8, x1: 3.8, z0: -3.8, z1: 3.8 }, { x0: -3.8, x1: 3.8, z0: -3.8, z1: 3.8 }, { x0: -18, x1: 12, z0: -28, z1: -24.5 }, { x0: -34, x1: -29, z0: -40, z1: 8 }],
-    suelo: [{ x0: -3.8, x1: 3.8, z0: -3.8, z1: 3.8 }, { x0: -3.8, x1: 3.8, z0: -3.8, z1: 3.8 }, { x0: -18, x1: 12, z0: -28, z1: -24.5 }, { x0: -34, x1: -29, z0: -40, z1: 8 }, { x0: -14, x1: 22, z0: 22.8, z1: 25 }, { x0: -45, x1: -33, z0: -80, z1: -62 }],
-    limite: MANZANA, aproximacion: 0.6, sorteaTejados: true, bano: [0.95, 1.25],
+    // el patio, en dos franjas: por medio está la fuente
+    nacen: [{ x0: -3.8, x1: 3.8, z0: 1.9, z1: 3.8 }, { x0: -3.8, x1: 3.8, z0: -3.8, z1: -1.9 }, { x0: -18, x1: 12, z0: -28, z1: -24.5 }, { x0: -34, x1: -29, z0: -40, z1: 8 }],
+    suelo: [{ x0: -3.8, x1: 3.8, z0: 1.9, z1: 3.8 }, { x0: -3.8, x1: 3.8, z0: -3.8, z1: -1.9 }, { x0: -18, x1: 12, z0: -28, z1: -24.5 }, { x0: -34, x1: -29, z0: -40, z1: 8 }, { x0: -14, x1: 22, z0: 22.8, z1: 25 }, { x0: -45, x1: -33, z0: -80, z1: -62 }],
+    limite: MANZANA, aproximacion: 0.6, bano: [0.95, 1.25],
   },
   // alcance = desde cuántos metros se fotografía (corto en el patio, para no hacerlo a través de las paredes); desde = solo desde ese tipo de camino
   fotos: () => [

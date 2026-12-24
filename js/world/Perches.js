@@ -10,15 +10,34 @@ const GOOD_TAGS = new Set([
   'pergola', 'solar-panel', 'sign', 'mural-top',
 ]);
 
+const INTENTOS = 24;   // sorteos hasta dar con un punto despejado
+
 export class Perches {
   constructor(physics) {
-    this.list = physics.colliders.filter((c) => c.perch && GOOD_TAGS.has(c.tag) && c.y1 > 0.4);
+    this.physics = physics;
+    // Fuera los que quedan casi enteros dentro de otra pieza (p. ej. tras el muro)
+    this.list = physics.colliders.filter((c) => c.perch && c.ia !== false && GOOD_TAGS.has(c.tag) && c.y1 > 0.4 && this._despejado(c));
     this.low = this.list.filter((c) => c.y1 < 4);
     this.high = this.list.filter((c) => c.y1 >= 4);
   }
 
-  // Punto aleatorio sobre la tapa de un colisionador
+  // ¿Cabe una paloma de pie, o hay un muro encima del punto?
+  _libre(p) { return !this.physics.pointInside(p.x, p.y + 0.15, p.z); }
+
+  _despejado(c) {
+    let n = 0;
+    for (let i = 0; i < INTENTOS; i++) if (this._libre(this._punto(c))) n++;
+    return n >= INTENTOS / 4;
+  }
+
+  // Punto aleatorio y despejado sobre la tapa de un colisionador (los balcones, por ejemplo, entran en el muro)
   pointOn(c) {
+    let p;
+    for (let i = 0; i < INTENTOS; i++) if (this._libre(p = this._punto(c))) break;
+    return p;
+  }
+
+  _punto(c) {
     if (c.type === 'box') {
       const m = 0.15;
       const x = c.x0 + m + Math.random() * Math.max(0, c.x1 - c.x0 - 2 * m);

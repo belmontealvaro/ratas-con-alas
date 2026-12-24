@@ -14,6 +14,7 @@ export class CameraRig {
     this.dist = C.distanceWalk;
     this.target = new THREE.Vector3();
     this.shake = 0;
+    this._dir = new THREE.Vector3();
     game.events.on('bonk', () => { this.shake = 0.4; });
     game.events.on('bell', (e) => { if (!e.auto) this.shake = Math.max(this.shake, 0.25); });
   }
@@ -36,7 +37,7 @@ export class CameraRig {
       this.pitch += edge(inp.mouseY) * 1.2 * dt * (g.settings.invertY ? -1 : 1);
     }
     this.pitch = clamp(this.pitch, C.minPitch, C.maxPitch);
-    if (inp.wheel) this.zoom = clamp(this.zoom * (inp.wheel > 0 ? 1.12 : 0.89), 0.45, 3);
+    if (inp.wheel) this.zoom = clamp(this.zoom * Math.pow(C.zoomStep, inp.wheel), C.zoomMin, C.zoomMax);
 
     // En vuelo la cámara apunta un poco por debajo de la paloma: se ve más suelo (y la mira)
     this.flyOff = damp(this.flyOff || 0, p.flying ? -0.7 : 0, p.flying ? 3 : 8, dt);
@@ -47,21 +48,25 @@ export class CameraRig {
     this.target.y = damp(this.target.y, want.y, C.followLerp, dt);
     this.target.z = damp(this.target.z, want.z, C.followLerp * 1.5, dt);
 
+    // Al seguir con retraso, el objetivo puede quedar tras una esquina o en un techo: se acerca a la paloma
+    this._sinTapar(p);
+
     const base = p.flying ? C.distanceFly : C.distanceWalk;
     const wantDist = clamp(base * this.zoom, C.minDistance, C.maxDistance);
 
-    const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
-    const dir = new THREE.Vector3(-Math.sin(this.yaw) * cp, sp, -Math.cos(this.yaw) * cp); // de objetivo a cámara
+    // Con una pared justo detrás no cabe la cámara: se levanta hasta que quepa y mira desde arriba
+    this.lift = damp(this.lift || 0, this._cabeceoLibre(wantDist) - this.pitch, C.liftLerp, dt);
+    const dir = this._direccion(this.pitch + this.lift, new THREE.Vector3());
 
     // Colisión de cámara contra el escenario
-    const hit = g.world.physics.raycast(this.target.x, this.target.y, this.target.z, dir.x, dir.y, dir.z, wantDist + 0.2);
-    let d = Math.min(wantDist, hit.dist - 0.2);
-    d = Math.max(d, 0.12);
+    const d = this._distLibre(dir, wantDist);
     this.dist = d < this.dist ? d : damp(this.dist, d, 4, dt);
 
     const cam = g.camera;
     cam.position.copy(this.target).addScaledVector(dir, this.dist);
-    if (cam.position.y < 0.08) cam.position.y = 0.08;
+    const suelo = g.world.physics.groundAt(cam.position.x, cam.position.z, cam.position.y, C.floorMargin).y;
+    cam.position.y = Math.max(cam.position.y, suelo + C.floorMargin);
+    p.model.visible = this.dist > C.hideDistance;
     if (this.shake > 0) {
       this.shake = Math.max(0, this.shake - dt);
       cam.position.x += (Math.random() - 0.5) * this.shake * 0.3;
@@ -73,5 +78,36 @@ export class CameraRig {
     const hs = Math.hypot(p.vel.x, p.vel.z);
     const fov = C.fov + (p.flying ? clamp((hs - 6) * 1.2, 0, 12) : 0);
     if (Math.abs(cam.fov - fov) > 0.05) { cam.fov = damp(cam.fov, fov, 3, dt); cam.updateProjectionMatrix(); }
+  }
+
+  // Dirección del objetivo a la cámara
+  _direccion(pitch, v) {
+    const cp = Math.cos(pitch);
+    return v.set(-Math.sin(this.yaw) * cp, Math.sin(pitch), -Math.cos(this.yaw) * cp);
+  }
+
+  _distLibre(dir, max) {
+    const t = this.target;
+    const hit = this.game.world.physics.raycast(t.x, t.y, t.z, dir.x, dir.y, dir.z, max + C.wallMargin);
+    return Math.max(Math.min(max, hit.dist - C.wallMargin), 0.12);
+  }
+
+  _cabeceoLibre(max) {
+    let mejor = this.pitch, dist = this._distLibre(this._direccion(mejor, this._dir), max);
+    for (let a = this.pitch + C.liftStep; dist < C.minRoom && a < C.maxPitch + C.liftStep; a += C.liftStep) {
+      const pitch = Math.min(a, C.maxPitch), d = this._distLibre(this._direccion(pitch, this._dir), max);
+      if (d > dist + 0.05) { mejor = pitch; dist = d; }
+    }
+    return mejor;
+  }
+
+  _sinTapar(p) {
+    const t = this.target, y = p.pos.y + p.height * 0.6;
+    const dx = t.x - p.pos.x, dy = t.y - y, dz = t.z - p.pos.z, l = Math.hypot(dx, dy, dz);
+    if (l < 1e-4) return;
+    const hit = this.game.world.physics.raycast(p.pos.x, y, p.pos.z, dx / l, dy / l, dz / l, l + C.targetMargin);
+    if (!hit.collider) return;
+    const k = Math.max(0, hit.dist - C.targetMargin) / l;
+    t.set(p.pos.x + dx * k, y + dy * k, p.pos.z + dz * k);
   }
 }

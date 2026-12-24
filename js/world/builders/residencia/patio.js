@@ -53,6 +53,8 @@ export function construirPatio(ctx) {
     // posición en el mundo de un punto (t, -A) del lado sin girar
     const mundo = (t) => new THREE.Vector3(t, 0, -A).applyAxisAngle(new THREE.Vector3(0, 1, 0), lado * Math.PI / 2);
     for (let i = 0; i < ARCOS; i++) { const p = mundo(-A + i * tramo); columna(ctx, p.x, p.z); }
+    const giraZ = lado % 2 === 1;
+    for (let i = 0; i < ARCOS; i++) enjutas(ctx, mundo(-A + tramo * (i + 0.5)), giraZ, tramo);
     const a = mundo(-A), b = mundo(A), e = 0.12;
     ctx.physics.addBox(Math.min(a.x, b.x) - e, G, Math.min(a.z, b.z) - e, Math.max(a.x, b.x) + e, G + BARANDA, Math.max(a.z, b.z) + e, 'railing');
   }
@@ -98,13 +100,24 @@ function arcos(g, A, tramo, crema, salmon) {
   };
   const muro = new THREE.ExtrudeGeometry(forma(tramo / 2, r), { depth: 0.3, bevelEnabled: false, curveSegments: FINO ? 36 : 14 });
   const cinta = new THREE.Shape();
-  const s = FINO ? 0.012 : 0;          // el ribete asoma un poco del intradós: sin parpadeos
+  const s = 0.012;                     // el ribete asoma un poco del intradós: sin parpadeos
   cinta.absellipse(0, 0, r + 0.13, 0.84, Math.PI, 0, true); cinta.absellipse(0, 0, r - s, 0.72 - s, 0, Math.PI, false);
   const ribete = new THREE.ExtrudeGeometry(cinta, { depth: 0.36, bevelEnabled: false, curveSegments: FINO ? 36 : 14 });
   for (let i = 0; i < ARCOS; i++) {
     const x = -A + tramo * (i + 0.5);
     g.add(mesh(muro, crema, { x, y: base, z: -A - 0.15 }));
     g.add(mesh(ribete, salmon, { x, y: base, z: -A - 0.18 }));
+  }
+}
+
+// Choque de lo macizo que queda entre el arco y la terraza (por el hueco se vuela)
+function enjutas(ctx, c, giraZ, tramo) {
+  const r = tramo / 2 - 0.24, n = 5;
+  for (const s of [-1, 1]) for (let i = 0; i < n; i++) {
+    const t0 = r * i / n, t1 = i === n - 1 ? tramo / 2 : r * (i + 1) / n, y = 2.35 + 0.72 * Math.sqrt(1 - ((i + 0.5) / n) ** 2);
+    const u0 = Math.min(s * t0, s * t1), u1 = Math.max(s * t0, s * t1), g = 0.15;
+    if (giraZ) ctx.physics.addBox(c.x - g, y, c.z + u0, c.x + g, LOSA, c.z + u1, 'arco', { perch: false });
+    else ctx.physics.addBox(c.x + u0, y, c.z - g, c.x + u1, LOSA, c.z + g, 'arco', { perch: false });
   }
 }
 
@@ -134,8 +147,8 @@ function balaustres(g, A, G) {
 }
 
 function plantas(ctx, A) {
-  const e = A - 0.35;
-  for (const [x, z] of [[-e, -e], [e, -e], [e, e], [-e, e]]) maceta(ctx, x, z, 'arbusto', 1.25);
+  const e = A - 0.56, k = A - 0.5;      // separadas del fuste de las columnas
+  for (const [x, z] of [[-k, -k], [k, -k], [k, k], [-k, k]]) maceta(ctx, x, z, 'arbusto', 1.25);
   for (const [x, z] of [[-e, 1.67], [e, -1.67], [1.67, -e], [-1.67, -e], [-2.9, e], [2.9, e]]) maceta(ctx, x, z, 'bola', 1);
   for (const [x, z] of [[-7.5, -7.5], [7.5, -7.5], [-7.5, 7.5], [7.5, 7.5]]) maceta(ctx, x, z, 'palma', 1.2);
 }

@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mat, mesh, box, canvasTexture } from '../../core/utils.js';
 import { LAYOUT } from '../layout.js';
+import { lona } from './solidos.js';
 import { G } from '../../graficos/registro.js';
 
 const metal = mat(0xb9b9b9, { metalness: 0.7, roughness: 0.35 });
@@ -22,8 +23,9 @@ export function buildCafe(ctx) {
       g.fillRect(Math.random() * w, i * 32, 2, 30);
     }
   }, { repeat: [3, 3] });
-  const deck = box(8.5, 0.06, 8.5, new THREE.MeshStandardMaterial({ map: planks, roughness: 0.85, userData: { superficie: 'tarima' } }), { x: C.x - 1, y: 0.03, z: C.z + 0.5, cast: false });
+  const deck = box(8.5, 0.06, 8.5, new THREE.MeshStandardMaterial({ map: planks, roughness: 0.85, userData: { superficie: 'tarima' } }), { x: C.x - 1, y: 0.02, z: C.z + 0.5, cast: false });
   ctx.add(deck);
+  ctx.physics.addBoxAt(C.x - 1, 0, C.z + 0.5, 8.5, 0.05, 8.5, 'cafe-tarima');
 
   C.tables.forEach((t, i) => cafeTable(ctx, t, i));
 }
@@ -38,7 +40,9 @@ export function cafeTable(ctx, t, i, { sombrilla = umbrellaCols[i % 3] } = {}) {
     ctx.add(mesh(new THREE.CylinderGeometry(0.035, 0.035, TH, 6), metal, { x: t.x, y: TH / 2, z: t.z }));
     ctx.add(mesh(new THREE.CylinderGeometry(0.28, 0.3, 0.03, 12), metal, { x: t.x, y: 0.02, z: t.z }));
     }
-    ctx.physics.addCyl(t.x, t.z, 0.45, 0, TH + 0.02, 'cafe-table');
+    // tablero y pie por separado: por debajo de la mesa se pasa andando
+    ctx.physics.addCyl(t.x, t.z, 0.45, TH - 0.05, TH + 0.02, 'cafe-table');
+    ctx.physics.addCyl(t.x, t.z, 0.06, 0, TH - 0.05, 'cafe-pie');
 
     // Sombrilla
     if (sombrilla !== null) {
@@ -50,7 +54,7 @@ export function cafeTable(ctx, t, i, { sombrilla = umbrellaCols[i % 3] } = {}) {
       { x: t.x, y: UH + 0.2, z: t.z });
     ctx.add(canopy);
     }
-    ctx.physics.addCyl(t.x, t.z, 0.5, UH, UH + 0.42, 'umbrella', { solid: false });
+    lona(ctx.physics, t.x, t.z, 1.3, UH + 0.45, 0.5, 'umbrella', 'cafe-lona');
     }
 
     // Sillas (2 por mesa)

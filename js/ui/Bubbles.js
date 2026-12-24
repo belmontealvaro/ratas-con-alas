@@ -1,6 +1,8 @@
 // Bocadillos de texto sobre las cabezas (DOM proyectado desde 3D).
 import * as THREE from 'three';
 
+const MARGEN = 8;   // px entre un bocadillo y el borde de la pantalla
+
 export class Bubbles {
   constructor(game) {
     this.game = game;
@@ -17,7 +19,7 @@ export class Bubbles {
     el.className = 'bubble';
     el.textContent = text;
     this.root.appendChild(el);
-    this.list.push({ who, el, life: dur });
+    this.list.push({ who, el, life: dur, medio: el.offsetWidth / 2 + MARGEN });
   }
 
   // Texto flotante (p. ej. puntos) que sube y se desvanece en un punto 3D
@@ -39,7 +41,8 @@ export class Bubbles {
       const h = (b.who.headY ? b.who.headY() + 0.35 : 2.2) + (b.float ? (1.1 - b.life) * 0.8 : 0);
       this._v.set(p.x, p.y + h, p.z).project(cam);
       const dist = cam.position.distanceTo(p);
-      let vis = this._v.z < 1 && dist < 40;
+      const x = (this._v.x * 0.5 + 0.5) * W;
+      let vis = this._v.z < 1 && dist < 40 && x > 0 && x < W;
       if (vis && !b.float) {
         // ¿hay un edificio en medio?
         const c = cam.position, tx = p.x, ty = p.y + h, tz = p.z;
@@ -49,7 +52,7 @@ export class Bubbles {
       }
       b.el.style.display = vis ? 'block' : 'none';
       if (vis) {
-        b.el.style.transform = `translate(${(this._v.x * 0.5 + 0.5) * W}px, ${(-this._v.y * 0.5 + 0.5) * H}px) translate(-50%, -100%)`;
+        b.el.style.transform = `translate(${b.float ? x : Math.max(b.medio, Math.min(W - b.medio, x))}px, ${(-this._v.y * 0.5 + 0.5) * H}px) translate(-50%, -100%)`;
         b.el.style.opacity = Math.min(1, b.life * 2);
       }
       if (b.life <= 0) { b.el.remove(); this.list.splice(i, 1); }

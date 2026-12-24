@@ -14,6 +14,7 @@ const NARANJOS = [
 ];
 const ARBUSTOS = [{ sem: 5, celdas: ['a0', 'a1', 'a2'] }, { sem: 8, celdas: ['vinca'], flores: 'rosa' }, { sem: 13, celdas: ['a2', 'n2', 'n5'] }];
 const HOJAS_POR_ARBOL = 12, PASO_HIERBAJO = 2.4, ESTIRA_BASE = 2.9;
+const DESPEJA_HASTA = 7;   // m de cámara a paloma: más lejos no se abren huecos en las copas
 // Caminos de albero del parque: los mismos que pinta residencia/terreno.js
 const ALBERO = [{ x0: -84, x1: 27, z0: -76.2, z1: -73.8 }, { x0: -32.4, x1: -29.6, z0: -89, z1: -57 }, { x0: -32.4, x1: 27, z0: -62.2, z1: -59.8 }];
 
@@ -67,6 +68,8 @@ export async function preparar(Q) {
     }
     alDibujar(ctx.game, todos, (cam) => {
       uni.uT.value = performance.now() / 1000; uni.uViento.value = 1 + 1.3 * (ctx.game.weather?.rain || 0);
+      const p = ctx.game.player?.pos;
+      if (p) uni.uJugador.value.set(p.x, p.y + 0.15, p.z, ctx.game.started && cam.distanceTo(p) < DESPEJA_HASTA ? 1 : 0);
       cesped?.(cam);
     });
   }

@@ -21,7 +21,7 @@ export class Paloma extends THREE.Group {
     m.bindMode = THREE.DetachedBindMode; m.bind(this.esq, new THREE.Matrix4());
     m.boundingSphere = ESFERA; m.castShadow = m.receiveShadow = true; m.userData.dynamic = true;
     m.morphTargetInfluences = [1];
-    if (kit.geoLejos) m.onBeforeRender = (r, s, cam) => { this._lejos = pos.setFromMatrixPosition(this.matrixWorld).distanceTo(cam.position) > DIST_LEJOS; };
+    if (kit.geoLejos) m.onBeforeRender = (r, s, cam) => { this._lejos = pos.setFromMatrixPosition(this.matrixWorld).distanceTo(cam.position) > DIST_LEJOS * (this._lejos ? 0.94 : 1.06); };
     this.rig.add(m);
 
     this.neck = new THREE.Group(); this.nuca = new THREE.Group(); this.head = new THREE.Group();

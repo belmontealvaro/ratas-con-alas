@@ -9,7 +9,7 @@ const COMUN = /* glsl */`
   float altura(vec2 xz) { return texture2D(tAlturas, vec2(xz.x, -xz.y) / ${EXTENSION.toFixed(1)} + 0.5).b; }
 `;
 const GOTAS_V = /* glsl */`
-  ${COMUN} varying vec2 vQ; varying float vA;
+  ${COMUN} centroid varying vec2 vQ; varying float vA;
   void main() {
     const float C = ${LLUVIA.caja.toFixed(1)}, H = ${LLUVIA.alto.toFixed(1)};
     float vel = 8.0 + semilla.w * 2.5;
@@ -27,7 +27,7 @@ const GOTAS_V = /* glsl */`
     gl_Position = vA > 0.0 ? projectionMatrix * viewMatrix * vec4(q, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
   }`;
 const GOTAS_F = /* glsl */`
-  uniform vec3 uColor; varying vec2 vQ; varying float vA;
+  uniform vec3 uColor; centroid varying vec2 vQ; varying float vA;
   void main() { gl_FragColor = vec4(uColor, vA * 0.34 * (1.0 - vQ.x * vQ.x) * smoothstep(1.0, 0.2, abs(vQ.y)));
     #include <tonemapping_fragment>
     #include <colorspace_fragment>

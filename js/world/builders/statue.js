@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mat, mesh, box, canvasTexture } from '../../core/utils.js';
 import { LAYOUT } from '../layout.js';
 import { G, Q } from '../../graficos/registro.js';
+import { muebleGirado } from './solidos.js';
 import { esculpir } from './statueRealista.js';
 
 export function buildStatue(ctx) {
@@ -17,9 +18,12 @@ export function buildStatue(ctx) {
   const bronze = mat(0x5f7d63, { metalness: 0.55, roughness: 0.45, superficie: 'bronce' });
 
   // Pedestal escalonado
-  const b1 = box(3, 0.4, 3, stone, { y: 0.2 }); g.add(b1); ctx.solid(b1, 'statue-base');
-  const b2 = box(2.2, 2.2, 2.2, stone, { y: 1.5 }); g.add(b2); ctx.solid(b2, 'statue-pedestal');
-  const b3 = box(2.5, 0.25, 2.5, stone, { y: 2.72 }); g.add(b3); ctx.solid(b3, 'statue-pedestal');
+  const b1 = box(3, 0.4, 3, stone, { y: 0.2 }); g.add(b1);
+  const b2 = box(2.2, 2.2, 2.2, stone, { y: 1.5 }); g.add(b2);
+  const b3 = box(2.5, 0.25, 2.5, stone, { y: 2.72 }); g.add(b3);
+  // girado 45°: las esquinas del choque siguen las de la piedra
+  for (const [lado, y0, y1, tag] of [[3, 0, 0.4, 'statue-base'], [2.2, 0.4, 2.6, 'statue-cuerpo'], [2.5, 2.6, 2.845, 'statue-pedestal']])
+    muebleGirado(ctx.physics, { ...S, w: lado, d: lado }, y0, y1, tag, 'statue-base');
 
   // Placa
   const plaqueTex = canvasTexture(256, 128, (c, w, h) => {

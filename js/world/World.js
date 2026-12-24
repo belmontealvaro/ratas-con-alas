@@ -59,12 +59,26 @@ export class World {
         box.min.x + shrink, box.min.y, box.min.z + shrink,
         box.max.x - shrink, box.max.y, box.max.z - shrink, tag, opts,
       );
+      if (mesh.userData.molde) { mesh.removeFromParent(); mesh.geometry.dispose(); }
     }
     this._pendingSolids = [];
+    this._quitarPosaderosTapados();
     G.fachadas?.terminar(this);     // junta en pocas mallas los muros y ventanas con relieve
     G.superficies?.aplicar(this);   // antes de fusionar: cambia los materiales en su sitio
     this._mergeStatic();
     this.game.scene.add(this.root);
+  }
+
+  // Tapas que quedan del todo dentro de otro sólido (balcones de esquina metidos en la
+  // casa de al lado, la nave bajo su tejado…): nadie puede posarse ahí.
+  _quitarPosaderosTapados() {
+    const P = this.physics, tapadas = P.colliders.filter((c) => {
+      if (!c.perch) return false;
+      const b = P._bounds(c), y = c.y1;
+      return P._near(b.x0, b.z0).some((o) => o !== c && o.solid && o.type === 'box' && o.y0 <= y + 0.02 && o.y1 > y + 0.05 &&
+        o.x0 <= b.x0 && o.x1 >= b.x1 && o.z0 <= b.z0 && o.z1 >= b.z1);
+    });
+    for (const c of tapadas) c.perch = false;
   }
 
   // Fusiona las mallas estáticas que comparten material: miles de piezas
@@ -74,20 +88,26 @@ export class World {
     const buckets = new Map();
     const visit = (o) => {
       if (o.userData.dynamic) return;
-      if (o.isMesh && !Array.isArray(o.material) && o.visible) {
-        const k = o.material.uuid + '|' + o.castShadow + '|' + o.receiveShadow;
-        if (!buckets.has(k)) buckets.set(k, []);
-        buckets.get(k).push(o);
+      if (o.isMesh && o.visible) {
+        // las cajas con un material por cara entran en trozos, uno por material
+        const partes = Array.isArray(o.material) ? o.geometry.groups.map((g) => [o.material[g.materialIndex], g]) : [[o.material, null]];
+        for (const [m, grupo] of partes) {
+          const k = m.uuid + '|' + o.castShadow + '|' + o.receiveShadow;
+          if (!buckets.has(k)) buckets.set(k, []);
+          buckets.get(k).push({ o, m, grupo });
+        }
       }
       for (const c of o.children) visit(c);
     };
     visit(this.root);
     let before = 0, after = 0;
-    for (const meshes of buckets.values()) {
-      before += meshes.length;
-      if (meshes.length < 2) { after++; continue; }
-      const geos = meshes.map((m) => {
-        let g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+    const fuera = new Set();
+    for (const piezas of buckets.values()) {
+      before += piezas.length;
+      if (piezas.length < 2 && !piezas[0].grupo) { after++; continue; }
+      const geos = piezas.map(({ o: m, grupo }) => {
+        const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+        if (grupo) for (const a of Object.values(g.attributes)) { a.array = a.array.slice(grupo.start * a.itemSize, (grupo.start + grupo.count) * a.itemSize); a.count = grupo.count; }
         for (const name of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(name)) g.deleteAttribute(name);
         if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
         if (!g.attributes.normal) g.computeVertexNormals();
@@ -96,14 +116,16 @@ export class World {
         return g;
       });
       const merged = mergeGeometries(geos, false);
-      if (!merged) { after += meshes.length; continue; }
-      const mm = new THREE.Mesh(merged, meshes[0].material);
-      mm.castShadow = meshes[0].castShadow;
-      mm.receiveShadow = meshes[0].receiveShadow;
-      for (const m of meshes) m.removeFromParent();
-      this.root.add(mm);
-      after++;
+      for (const g of merged ? [merged] : geos) {      // si no casan, cada pieza por su lado
+        const mm = new THREE.Mesh(g, piezas[0].m);
+        mm.castShadow = piezas[0].o.castShadow;
+        mm.receiveShadow = piezas[0].o.receiveShadow;
+        this.root.add(mm);
+        after++;
+      }
+      for (const { o } of piezas) fuera.add(o);
     }
+    for (const o of fuera) o.removeFromParent();
     console.info(`[World] mallas estáticas: ${before} → ${after}`);
   }
 

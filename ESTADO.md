@@ -21,11 +21,23 @@
 ### 2026-12-24 (rama `graficos-realistas`)
 - Los turistas van de monumento en monumento y tiran ráfagas de tres fotos con destello (antes, casi nunca hacían fotos).
 
+### 2026-12-24 (revisión a fondo)
+- Revisión completa por áreas: jugador, personajes, misiones, interfaz, mapas y gráficos.
+- Vuelo: ya no sale despedida al bajar en picado ni atraviesa barandillas con pocos fps; cámara más estable junto a muros.
+- Colisiones ajustadas a la forma en iglesia, estatua, quiosco, árboles, toldos, mesas, placas y arcos.
+- Palomas, vecinos, coches y gato: no atraviesan edificios, no se atascan y esquivan obstáculos; la bandada vuela contigo.
+- Misiones que contaban mal, partidas dañadas que impedían arrancar y «Reiniciar progreso», arreglados; más indicadores.
+- Caca precisa a cualquier fps y mira que tiene en cuenta el movimiento.
+- Menús sin solapes, errores de arranque explicados y aviso en móvil.
+- Ultra y Alto: brillos nocturnos, nubes, lluvia, rótulos tapados, sombra de nubes y copas de árbol.
+
 ## Fallos conocidos
-- Ultra: las nubes no dan sombra en el suelo y los charcos reflejan el cielo, no los edificios.
-- Ultra: las tres carrocerías de coche se parecen; la copa de los árboles por dentro es oscura.
-- La primera carga en Alto y Ultra tarda 10-20 s.
-- Las personas no chocan con muros: siguen los caminos del mapa.
+- Clásico: el pie de las palomas patina un poco al andar.
+- Quedan balcones, toldos y cornisas de esquina metidos en parte en la casa vecina.
+- Ultra: la sombra de las nubes no coincide con las que se ven; los charcos reflejan el cielo, no los edificios.
+- Ultra: las tres carrocerías de coche se parecen; en el borde de las copas la paloma puede flotar.
+- La primera carga en Alto y Ultra tarda unos 20 s.
+- Las personas siguen los caminos del mapa y esquivan postes y gente, pero alguna roza un poste.
 
 ## Pendiente
 - Interior de los edificios, si se quiere (ahora solo se entra al patio y al zaguán).

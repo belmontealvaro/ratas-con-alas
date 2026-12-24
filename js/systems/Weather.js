@@ -33,7 +33,7 @@ export class Weather {
     game.scene.add(this.lines);
 
     addEventListener('keydown', (e) => {
-      if (e.code === 'KeyL' && game.started && !game.paused) this.toggle();
+      if (e.code === 'KeyL' && !e.repeat && !e.ctrlKey && !e.metaKey && game.started && !game.paused) this.toggle();
     });
   }
 
@@ -47,14 +47,16 @@ export class Weather {
   }
 
   update(dt) {
-    this.timer -= dt;
+    if (this.game.started) this.timer -= dt;   // en el menú el tiempo no cambia
     if (this.timer <= 0) {
+      const llovia = this.target.rain > 0;
       this.timer = rand(W.minSpell, W.maxSpell);
       const r = Math.random();
       if (r < W.rainChance) this.target = { rain: 1, cloud: 1 };
       else if (r < W.rainChance + 0.3) this.target = { rain: 0, cloud: 0.7 };
       else this.target = { rain: 0, cloud: 0 };
-      if (this.target.rain) this.game.events.emit('toast', { text: 'Se está poniendo a llover' });
+      const llueve = this.target.rain > 0;
+      if (llueve !== llovia) this.game.events.emit('toast', { text: llueve ? 'Se está poniendo a llover' : 'Escampa' });
     }
     this.cloud = damp(this.cloud, this.target.cloud, 0.4, dt);
     this.rain = damp(this.rain, this.target.rain * Math.min(1, this.cloud * 1.2), 0.5, dt);

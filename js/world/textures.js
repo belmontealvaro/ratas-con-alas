@@ -192,17 +192,6 @@ export function churchTexture() {
   }, { repeat: [3, 4] });
 }
 
-export function skyTexture() {
-  const c = document.createElement('canvas');
-  c.width = 4; c.height = 256;
-  const g = c.getContext('2d');
-  const grad = g.createLinearGradient(0, 0, 0, 256);
-  grad.addColorStop(0, '#ffffff'); grad.addColorStop(1, '#ffffff');
-  g.fillStyle = grad; g.fillRect(0, 0, 4, 256);
-  const t = new THREE.CanvasTexture(c);
-  return t;
-}
-
 function roundRect(g, x, y, w, h, r) {
   g.beginPath();
   g.moveTo(x + r, y);

@@ -6,6 +6,7 @@ import { churchTexture } from '../textures.js';
 import { LAYOUT } from '../layout.js';
 import { G } from '../../graficos/registro.js';
 import { portada } from './churchRealista.js';
+import { tejado } from './solidos.js';
 
 export function buildChurch(ctx) {
   const C = LAYOUT.church;
@@ -23,14 +24,11 @@ export function buildChurch(ctx) {
   // Frontón triangular
   const gable = new THREE.Shape();
   gable.moveTo(-C.w / 2, 0); gable.lineTo(C.w / 2, 0); gable.lineTo(0, 5); gable.lineTo(-C.w / 2, 0);
-  const gGeo = new THREE.ExtrudeGeometry(gable, { depth: C.d, bevelEnabled: false });
+  const gGeo = new THREE.ExtrudeGeometry(gable, { depth: C.d - 0.03, bevelEnabled: false });
   const g = mesh(gGeo, roofMat, { x: C.x, y: C.h, z: C.z - C.d / 2 });
   ctx.add(g);
-  // Colisión aproximada del tejado a dos aguas (escalones)
-  for (let i = 0; i < 4; i++) {
-    const hw = (C.w / 2) * (1 - (i + 1) / 5);
-    ctx.physics.addBox(C.x - hw, C.h, C.z - C.d / 2, C.x + hw, C.h + (i + 1) * 1.25, C.z + C.d / 2, 'church-roof');
-  }
+  // Colisión del tejado a dos aguas: escalones bajos, que se suben andando
+  tejado(ctx.physics, { x: C.x, z: C.z, w: C.w, d: C.d }, C.h, 5, 25, 'church-roof', { cierra: 'x', resto: 'church-teja' });
   // Remate del frontón en piedra
   const gableFront = mesh(new THREE.ShapeGeometry(gable), stone, { x: C.x, y: C.h, z: front + 0.01 });
   ctx.add(gableFront);
@@ -39,7 +37,7 @@ export function buildChurch(ctx) {
   const door = box(3, 4.6, 0.3, darkWood, { x: C.x - 1.5, y: 2.3, z: front + 0.05 });
   ctx.add(door);
   const arch = mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.3, 16, 1, false, 0, Math.PI), darkWood,
-    { x: C.x - 1.5, y: 4.6, z: front + 0.05, rx: Math.PI / 2, rz: Math.PI / 2 });
+    { x: C.x - 1.5, y: 4.6, z: front + 0.05, rx: Math.PI / 2, ry: Math.PI / 2 });
   if (G.superficies) portada(ctx, C, front, { trim, darkWood });
   else ctx.add(arch);
   const archTrim = box(4, 0.4, 0.6, trim, { x: C.x - 1.5, y: 6.5, z: front + 0.2 });
@@ -54,7 +52,8 @@ export function buildChurch(ctx) {
 
   // Escalinata
   for (let i = 0; i < 3; i++) {
-    const st = box(8, 0.15, 0.5, trim, { x: C.x - 1.5, y: 0.12 + 0.075 + i * 0.15, z: front + 1.4 - i * 0.45 });
+    const alto = 0.15 * (i + 1);      // macizos hasta la acera: de lado no se ve hueco debajo
+    const st = box(8, alto, 0.5, trim, { x: C.x - 1.5, y: 0.12 + alto / 2, z: front + 1.4 - i * 0.45 });
     ctx.add(st); ctx.solid(st, 'church-steps');
   }
 
@@ -121,7 +120,7 @@ export function buildChurch(ctx) {
   bellGroup.add(bell);
   bellGroup.add(box(1.6, 0.15, 0.15, darkWood, { y: 0.08 }));
   ctx.add(bellGroup);
-  ctx.physics.addCyl(tx, tz, 0.95, topY - 1.9, topY - 0.3, 'bell', { perch: false });
+  for (const [r, y0, y1] of [[1, 1.8, 1.45], [0.7, 1.45, 1], [0.4, 1, 0.3]]) ctx.physics.addCyl(tx, tz, r, topY - y0, topY - y1, 'bell', { perch: false });
 
   let swing = 0, swingV = 0;
   ctx.onUpdate((dt) => {
@@ -150,7 +149,7 @@ export function buildChurch(ctx) {
     id: 'bell',
     label: 'Tocar la campana',
     pos: { x: tx, y: topY - 2.0, z: tz },
-    radius: 2.2,
+    radius: 3,
     cooldown: 0,
     action(game) {
       if (this.cooldown > game.time) return;
@@ -164,10 +163,8 @@ export function buildChurch(ctx) {
   // Chapitel y cruz
   const spire = mesh(new THREE.ConeGeometry(T * 0.62, 6, 4), roofMat, { x: tx, y: topY + 0.5 + 3, z: tz, ry: Math.PI / 4 });
   ctx.add(spire);
-  for (let i = 0; i < 3; i++) {
-    const r = T * 0.5 * (1 - i / 3);
-    ctx.physics.addBox(tx - r, topY + 0.5, tz - r, tx + r, topY + 0.5 + (i + 1) * 1.6, tz + r, 'spire');
-  }
+  const lado = T * 0.62 * Math.SQRT2;
+  tejado(ctx.physics, { x: tx, z: tz, w: lado, d: lado }, topY + 0.5, 6, 24, 'spire');
   const crossY = topY + 6.5;
   const iron = mat(0x2a2a2a, { metalness: 0.6, roughness: 0.4, superficie: 'hierro' });
   const crossV = box(0.12, 1.6, 0.12, iron, { x: tx, y: crossY + 0.8, z: tz });

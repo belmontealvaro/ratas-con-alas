@@ -3,11 +3,12 @@
 import * as THREE from 'three';
 import { ITEM_TYPES } from '../config.js';
 import { rand, pick } from '../core/utils.js';
-import { MAPA } from '../world/layout.js';
+import { LAYOUT, MAPA } from '../world/layout.js';
 import { G } from '../graficos/registro.js';
 import { puntoEnRect } from '../world/mapas/caminos.js';
 
 const MAX_ITEMS = 140;
+const GRAVEDAD = 9.8;
 
 const MESHES = {
   crumb: (t) => new THREE.Mesh(new THREE.DodecahedronGeometry(t.size, 0), matFor(t.color)),
@@ -60,6 +61,13 @@ function matFor(c, extra = {}) {
   return mats.get(k);
 }
 
+// Un modelo por tipo: cada objeto es una copia que comparte geometría y material
+const modelos = new Map();
+function crearMalla(type, def) {
+  if (!modelos.has(type)) modelos.set(type, (MESHES[type] || MESHES.crumb)(def));
+  return modelos.get(type).clone();
+}
+
 export class Items {
   constructor(game) {
     this.game = game;
@@ -78,11 +86,8 @@ export class Items {
   spawn(type, p, toss = false, vel = null) {
     const def = ITEM_TYPES[type];
     if (!def) { console.warn('Item desconocido', type); return null; }
-    if (this.list.length >= MAX_ITEMS) {
-      const old = this.list.find((i) => !i.carriedBy && !i.keep);
-      if (old) this.remove(old);
-    }
-    const mesh = G.vehiculos ? G.vehiculos.iniciar(this.game).objeto(type) : (MESHES[type] || MESHES.crumb)(def);
+    if (this.list.length >= MAX_ITEMS) this._hacerSitio();
+    const mesh = G.vehiculos ? G.vehiculos.iniciar(this.game).objeto(type) : crearMalla(type, def);
     mesh.castShadow = true;
     mesh.traverse((o) => { o.castShadow = true; });
     mesh.rotation.y = Math.random() * Math.PI * 2;
@@ -96,6 +101,15 @@ export class Items {
     };
     this.list.push(item);
     return item;
+  }
+
+  // Lleno: se va el más viejo del tipo que más abunda (así las migas no acaban con las ramitas)
+  _hacerSitio() {
+    const libres = this.list.filter((i) => !i.carriedBy && !i.keep), n = {};
+    for (const i of libres) n[i.type] = (n[i.type] || 0) + 1;
+    const sobra = Object.keys(n).sort((a, b) => n[b] - n[a])[0];
+    const old = libres.find((i) => i.type === sobra);
+    if (old) this.remove(old);
   }
 
   remove(item) {
@@ -131,15 +145,26 @@ export class Items {
     item.grounded = false;
   }
 
+  // Si se ha metido en un muro (venía de fuera), vuelve a donde estaba y rebota flojo
+  _pared(it, x, y, z) {
+    const phys = this.game.world.physics;
+    if (!phys.pointInside(it.pos.x, y, it.pos.z) || phys.pointInside(x, y, z)) return;
+    it.pos.x = x; it.pos.z = z;
+    it.vel.x *= -0.2; it.vel.z *= -0.2;
+  }
+
   update(dt) {
     const phys = this.game.world.physics;
     for (const it of [...this.list]) {
       if (it.carriedBy) continue;
       it.age += dt;
       if (it.grounded) continue;
-      it.vel.y -= 9.8 * dt;
+      const antes = it.pos.y;
+      it.vel.y -= GRAVEDAD * dt;
       it.pos.addScaledVector(it.vel, dt);
-      const g = phys.groundAt(it.pos.x, it.pos.z, it.pos.y + 0.05, 0.05);
+      this._pared(it, it.pos.x - it.vel.x * dt, Math.max(antes, it.pos.y) + 0.02, it.pos.z - it.vel.z * dt);
+      // se busca suelo desde la altura anterior: así no atraviesa tejados ni mesas al caer rápido
+      const g = phys.groundAt(it.pos.x, it.pos.z, Math.max(antes, it.pos.y) + 0.05, 0.05);
       const floor = g.collider?.tag === 'fountain-water' ? null : g.y;
       if (floor !== null && it.pos.y <= floor + 0.01) {
         it.pos.y = floor + 0.01;
@@ -147,7 +172,7 @@ export class Items {
         it.grounded = true;
         it.surface = g.collider?.tag || 'ground';
       }
-      if (floor === null && it.pos.y < 0.42) { // al agua: se hunde y desaparece
+      if (floor === null && it.pos.y < LAYOUT.fountain.water) { // al agua: se hunde y desaparece
         this.game.fx?.splash(it.pos, 0.4);
         this.remove(it);
       }

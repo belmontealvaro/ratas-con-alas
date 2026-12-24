@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mat, mesh, box, pick } from '../../core/utils.js';
 import { LAYOUT } from '../layout.js';
+import { cajaGirada, muebleGirado, tejado } from './solidos.js';
 import { G } from '../../graficos/registro.js';
 
 export function buildProps(ctx) {
@@ -44,16 +45,20 @@ export function tree(ctx, { x, z }) {
   const bark = mat(0x5a4030), clasico = !G.vegetacion;   // con vegetación realista solo se calculan medidas
   if (clasico) ctx.add(mesh(new THREE.CylinderGeometry(0.16 * s, 0.25 * s, trunkH, 7), bark, { x, y: trunkH / 2, z }));
   // Alcorque
-  if (clasico) ctx.add(box(1.4, 0.06, 1.4, mat(0x6a4a32, { superficie: 'tierra' }),{ x, y: 0.03, z }));
+  if (clasico) ctx.add(box(1.4, 0.06, 1.4, mat(0x6a4a32, { superficie: 'tierra' }), { x, y: ctx.physics.groundAt(x, z, 0.3, 0).y + 0.03, z }));   // sobre la acera, si la hay
   const leafColors = [0x4f7f3a, 0x5d8e40, 0x46733a, 0x6a9a48];
   const blobs = 4 + Math.floor(ctx.rng() * 3);
-  let top = 0;
+  let top = 0, alta = null;
+  const copas = [];
   for (let i = 0; i < blobs; i++) {
     const r = (1.1 + ctx.rng() * 0.6) * s;
     const a = ctx.rng() * Math.PI * 2, d = ctx.rng() * 1.0 * s;
     const y = trunkH + 0.3 + ctx.rng() * 1.6 * s;
     if (clasico) ctx.add(mesh(new THREE.IcosahedronGeometry(r, 1),
       mat(pick(leafColors), { flatShading: true }), { x: x + Math.cos(a) * d, y, z: z + Math.sin(a) * d }));
+    const bola = { x: x + Math.cos(a) * d, z: z + Math.sin(a) * d, r: r * 0.5, y: y + r * 0.88 };
+    copas.push(bola);
+    if (!alta || bola.y > alta.y) alta = bola;
     top = Math.max(top, y + r * 0.8);
   }
   // Ramas (posaderos dentro de la copa)
@@ -67,7 +72,8 @@ export function tree(ctx, { x, z }) {
   }
   G.vegetacion?.arbol(ctx, { x, z, s, cima: top, ramas });
   ctx.physics.addCyl(x, z, 0.25 * s, 0, trunkH, 'tree-trunk');
-  ctx.physics.addCyl(x, z, 1.3 * s, top - 0.6, top - 0.25, 'tree-top', { solid: false });
+  if (clasico) for (const c of copas) ctx.physics.addCyl(c.x, c.z, c.r, c.y - 0.3, c.y, c === alta ? 'tree-top' : 'tree-hojas', { solid: false, ia: c === alta });
+  else ctx.physics.addCyl(x, z, 1.3 * s, top - 0.6, top - 0.25, 'tree-top', { solid: false });
 }
 
 export function lamps(ctx) {
@@ -135,8 +141,8 @@ function kiosk(ctx, { x, z, ry }) {
   const g = G.vehiculos ? G.vehiculos.iniciar(ctx.game).quiosco() : quioscoClasico();
   g.position.set(x, 0, z); g.rotation.y = ry;
   ctx.add(g);
-  ctx.physics.addOrientedBox(x, z, ry, 2.6, 2.0, 0, 2.4, 'kiosk');
-  ctx.physics.addCyl(x, z, 1.1, 2.4, 3.1, 'kiosk-roof');
+  muebleGirado(ctx.physics, { x, z, ry, w: 2.6, d: 2 }, 0, 2.4, 'kiosk', 'kiosk');
+  tejado(ctx.physics, G.vehiculos ? { x, z, ry, w: 3, d: 2.5 } : { x, z, ry, w: 3.25, d: 3.25 }, 2.4, 0.8, 5, 'kiosk-roof', { resto: 'kiosk' });
   ctx.anchors.kiosk = { x, z };
   // Coger un periódico del mostrador
   const front = { x: x + Math.sin(ry) * 1.3, z: z + Math.cos(ry) * 1.3 };
@@ -152,7 +158,7 @@ function kiosk(ctx, { x, z, ry }) {
     },
   });
   // Mostrador posable
-  ctx.physics.addBox(front.x - 0.6, 0, front.z - 0.6, front.x + 0.6, 1.05, front.z + 0.6, 'kiosk-counter', { solid: false });
+  cajaGirada(ctx.physics, { x: front.x, z: front.z, ry, w: 2.7, d: 0.6 }, 1, 1.07, 'kiosk-counter', { solid: false });
 }
 
 function flowerBed(ctx, { x, z, r }) {

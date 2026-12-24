@@ -55,9 +55,9 @@ export function naranjo(sem, { fruta = 0, celdas, detalle = 1 }) {
   const R = borde(sem), c = new Malla(seeded(sem)), l = new Malla(seeded(sem));
   tronco(c, 12, 12); ramas(c, R); if (fruta) naranjas(c, R, fruta);
   const q = (n) => Math.round(n * detalle);
-  follaje(c, { centro: CENTRO, radio: R, celdas, tam: 0.56, tono: 1.15, hueco: 0.52, abajo: 0.7, flex: 0.06, tr: 0.55, capas: [[q(560), 0.88, 1.02], [q(300), 0.68, 0.86, 1.1], [q(90), 0.4, 0.62, 1.3], [q(60), 1.0, 1.06, 0.8]] });
+  follaje(c, { centro: CENTRO, radio: R, celdas, tam: 0.56, tono: 1.15, hueco: 0.62, abajo: 0.7, flex: 0.06, tr: 0.55, capas: [[q(560), 0.88, 1.02], [q(300), 0.68, 0.86, 1.1], [q(90), 0.4, 0.62, 1.3], [q(60), 1.0, 1.06, 0.8]] });
   tronco(l, 6, 4);
-  follaje(l, { centro: CENTRO, radio: R, celdas: ['l0', 'l1'], tam: 1.12, tono: 1.15, hueco: 0.52, abajo: 0.7, flex: 0.06, tr: 0.55, filas: 1, caida: 0, capas: [[190, 0.8, 0.95], [40, 0.4, 0.6]] });
+  follaje(l, { centro: CENTRO, radio: R, celdas: ['l0', 'l1'], tam: 1.12, tono: 1.15, hueco: 0.62, abajo: 0.7, flex: 0.06, tr: 0.55, filas: 1, caida: 0, capas: [[190, 0.8, 0.95], [40, 0.4, 0.6]] });
   return { cerca: c.fin(), lejos: l.fin() };
 }
 

@@ -20,6 +20,7 @@
 <canvas id="game"></canvas>
 
 <div id="hud">
+  <div id="beacon"><i></i><span></span></div>
   <section class="card stats">
     <div class="row top">
       <div><span class="lbl">Puntos</span><strong id="score">0</strong></div>
@@ -33,8 +34,7 @@
   <div id="fps" hidden></div>
   <div id="prompt"></div>
   <canvas id="minimap" aria-label="Minimapa"></canvas>
-  <div id="beacon"><i></i><span></span></div>
-  <div id="toasts"></div>
+  <div id="toasts" role="status"></div>
   <div class="hint">H · controles &nbsp; N · mapa &nbsp; L · lluvia &nbsp; P · foto &nbsp; M · sonido &nbsp; Esc · pausa</div>
   <div id="help" class="card">
     <h3>Controles</h3>
@@ -52,23 +52,27 @@
       <dt>Rueda</dt><dd>Acercar / alejar la cámara</dd>
       <dt>L</dt><dd>Que llueva / que escampe</dd>
       <dt>N</dt><dd>Mostrar / ocultar el mapa</dd>
+      <dt>P</dt><dd>Modo foto: esconde los marcadores</dd>
+      <dt>M</dt><dd>Silenciar / activar el sonido</dd>
+      <dt>H · Esc</dt><dd>Cerrar esta ayuda · pausa y ajustes</dd>
     </dl>
   </div>
 </div>
 <div id="bubbles"></div>
 
-<div id="overlay" class="show">
+<div id="overlay" class="show" role="dialog" aria-labelledby="ov-title" inert>
   <div class="panel">
     <header>
       <p class="kicker">Simulador de paloma urbana</p>
       <h1 id="ov-title">Ratas con Alas</h1>
       <p class="lede" id="lede">Una plaza de barrio, una fuente, una estatua muy cagable y toda la mañana por delante. Come, vuela, posa tus patitas donde quieras y deja tu huella.</p>
+      <p class="movil">Aquí no podrás jugar: hacen falta <strong>teclado y ratón</strong>. El juego no tiene controles táctiles; ábrelo en un ordenador.</p>
     </header>
     <div class="cols">
       <div>
-        <h2>Mapa</h2>
+        <h2>Mapa <small>al cambiarlo se recarga el juego</small></h2>
         <div id="maps"></div>
-        <h2>Gráficos</h2>
+        <h2>Gráficos <small>también recarga</small></h2>
         <div id="graficos"></div>
         <h2>Tu plumaje</h2>
         <div id="variants"></div>
@@ -84,6 +88,7 @@
         <label class="chk"><input id="set-inf" type="checkbox"> Caca infinita</label>
         </div>
         <p class="note tiny">Si va lento: quita los efectos de luz o las sombras, o baja la resolución.</p>
+        <p id="aviso-ajuste" class="note tiny" role="status" hidden></p>
       </div>
       <div>
         <h2>Cómo se juega</h2>
@@ -92,23 +97,35 @@
           <li><kbd>Ratón</kbd> mirar · subir/bajar volando</li>
           <li><kbd>Espacio</kbd> despegar y aletear · <kbd>C</kbd> bajar</li>
           <li><kbd>Mayús</kbd> correr · turbo</li>
-          <li><kbd>F</kbd> o clic: cagar</li>
-          <li><kbd>E</kbd> comer, coger, interactuar</li>
+          <li><kbd>F</kbd> o clic izquierdo: cagar</li>
+          <li><kbd>E</kbd> o clic derecho: comer, coger, interactuar · <kbd>G</kbd> soltar</li>
           <li><kbd>Q</kbd> arrullar · <kbd>X</kbd> sentarse</li>
+          <li><kbd>Esc</kbd> pausa · <kbd>H</kbd> todos los controles</li>
         </ul>
         <p class="note">Para aterrizar, baja sobre cualquier superficie: tejados, balcones, cables, farolas, cabezas… Comer llena el buche, y el buche es tu munición.</p>
         <p id="stats" class="note"></p>
         <h2>Misiones cumplidas</h2>
         <ul id="done"></ul>
         <button id="reset" class="link">Reiniciar progreso</button>
+        <p id="sin-guardado" class="note" hidden>Este navegador no deja guardar datos: el progreso y los ajustes se perderán al cerrar o recargar.</p>
       </div>
     </div>
-    <button id="play">Echar a volar</button>
-    <p id="freelook" class="note center" hidden>Este navegador no deja capturar el ratón aquí. Mueve el ratón para mirar; acerca el cursor a un borde para seguir girando. Esc pausa.</p>
+    <div class="pie"><button id="play">Echar a volar</button></div>
+    <p id="freelook" class="note center" hidden>No se ha podido capturar el ratón. Mueve el ratón para mirar; acerca el cursor a un borde para seguir girando. Esc pausa.</p>
   </div>
 </div>
 
-<div id="loading">Construyendo el barrio…</div>
+<div id="loading">
+  <div>
+    <p class="carga" role="status">Construyendo el barrio…</p>
+    <p class="movil">Hacen falta teclado y ratón: el juego no tiene controles táctiles.</p>
+    <noscript>El juego necesita JavaScript. Actívalo en tu navegador y recarga la página.</noscript>
+  </div>
+</div>
+<script>
+  // Abierto con doble clic, el navegador bloquea los módulos y main.js no llega a ejecutarse
+  if (location.protocol === 'file:') document.querySelector('.carga').textContent = 'Para jugar en local, ejecuta «python servidor.py» y abre http://localhost:8771';
+</script>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

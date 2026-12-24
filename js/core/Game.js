@@ -94,6 +94,8 @@ export class Game {
     this.world = new World(this);
     this.world.build();
 
+    // Antes que los sistemas: PostFX también escucha y necesita el tamaño ya puesto
+    addEventListener('resize', () => this.resize());
     for (const [name, Cls] of SYSTEMS) {
       try {
         const sys = new Cls(this);
@@ -103,11 +105,13 @@ export class Game {
         console.error(`[Game] No se pudo crear el sistema '${name}':`, e);
       }
     }
-    for (const { sys } of this.systems) sys.init?.();
+    for (const { name, sys } of this.systems) {
+      try { sys.init?.(); } catch (e) { console.error(`[Game] Error al iniciar '${name}':`, e); }
+    }
     this.applyEnvMap();
 
-    addEventListener('resize', () => this.resize());
     this.resize();
+    this._vigilaDensidad();
     this.clock = new THREE.Clock();
   }
 
@@ -137,18 +141,32 @@ export class Game {
   }
 
   addScore(n, reason) {
-    this.score += n;
+    this.score = Math.max(0, this.score + n);
     this.events.emit('score', { score: this.score, delta: n, reason });
   }
 
   resize() {
+    if (!innerWidth || !innerHeight) return;   // ventana minimizada: no hay proporción válida
+    // El zoom del navegador y el cambio de monitor cambian la densidad de píxeles
+    const pr = this.pixelRatio();
+    if (this.renderer.getPixelRatio() !== pr) this.renderer.setPixelRatio(pr);
     this.renderer.setSize(innerWidth, innerHeight, false);
     this.camera.aspect = innerWidth / innerHeight;
     this.camera.updateProjectionMatrix();
   }
 
+  // Pasar la ventana a otro monitor puede cambiar solo la densidad, sin evento 'resize'
+  _vigilaDensidad() {
+    matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener('change', () => {
+      this.resize();
+      this.postfx?.resize?.();
+      this._vigilaDensidad();
+    }, { once: true });
+  }
+
   setPaused(p) {
     this.paused = p;
+    this.input.clear();
     this.events.emit('pause', { paused: p });
   }
 
@@ -161,10 +179,21 @@ export class Game {
       if (!this.paused) this.step(dt);
       else if (!this.started) { this.step(dt); this._menuCamera(); }
       else this.hud?.update?.(0);
-      if (this.postfx) this.postfx.render();
-      else this.renderer.render(this.scene, this.camera);
+      this._dibuja();
     };
     loop();
+  }
+
+  // Si el acabado de imagen falla, se dibuja sin él
+  _dibuja() {
+    if (this.postfx && !this._sinPost) {
+      try { return this.postfx.render(); } catch (e) {
+        console.error("[Game] Error al dibujar con 'postfx', se desactiva:", e);
+        this._sinPost = true;
+        this.renderer.setRenderTarget(null);
+      }
+    }
+    this.renderer.render(this.scene, this.camera);
   }
 
   // Cámara del menú principal: vuelta lenta alrededor de la plaza
@@ -191,7 +220,10 @@ export class Game {
     this.lastDt = dt;
     this._lodT = (this._lodT || 0) - dt;
     if (this._lodT <= 0) { this._lodT = 0.5; this._shadowLOD(); }
-    this.world.update(dt, this.time);
+    try { this.world.update(dt, this.time); } catch (e) {
+      if (!this.world._errored) console.error("[Game] Error en 'world':", e);
+      this.world._errored = true;
+    }
     for (const { name, sys } of this.systems) {
       if (!sys.update) continue;
       try { sys.update(dt); } catch (e) {

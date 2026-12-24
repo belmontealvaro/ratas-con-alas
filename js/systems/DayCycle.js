@@ -128,7 +128,7 @@ export class DayCycle {
   setHour(h) { this.hours = ((h % 24) + 24) % 24; }
 
   update(dt) {
-    this.setHour(this.hours + dt * this.speed);
+    if (this.game.started) this.setHour(this.hours + dt * this.speed);   // en el menú el reloj espera: si no, se podía empezar ya de noche
     const h = this.hours;
     if (this.real) { this.real.update(dt, h); return; }
     let i = 0;

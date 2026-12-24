@@ -7,7 +7,7 @@
 import { plaza } from './plaza.js';
 import { residencia } from './residencia.js';
 
-export const MAPAS = { plaza, residencia };
+export const MAPAS = { __proto__: null, plaza, residencia };   // sin prototipo: ?mapa=constructor no cuela
 
 function elegir() {
   const porUrl = new URLSearchParams(location.search).get('mapa');
@@ -24,5 +24,6 @@ export function cambiarMapa(game, id) {
   game.saveSettings();
   const url = new URL(location.href);
   url.searchParams.delete('mapa');
+  url.hash = '';   // con #algo el navegador no recargaría
   location.href = url.href;
 }

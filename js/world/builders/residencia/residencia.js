@@ -5,6 +5,7 @@ import { mat, mesh, box } from '../../../core/utils.js';
 import { roofTexture } from '../../textures.js';
 import { LAYOUT } from '../../layout.js';
 import { G as GR } from '../../../graficos/registro.js';
+import { tejado } from '../solidos.js';
 import { bloque, caja, cara, pretil, fachada, rotulo, aire, pared } from './piezas.js';
 
 const AMARILLO = '#eac987';
@@ -90,7 +91,7 @@ function azoteaResidencia(ctx, H) {
   const prisma = new THREE.CylinderGeometry(1.15, 1.15, z1 - z0, 3, 1).rotateX(Math.PI / 2);
   ctx.add(mesh(prisma, vidrio, { x, y: H + 0.55, z: (z0 + z1) / 2, rz: Math.PI }));
   for (let z = z0; z <= z1; z += 1.2) ctx.add(mesh(new THREE.CylinderGeometry(1.2, 1.2, 0.07, 3).rotateX(Math.PI / 2), hierro, { x, y: H + 0.55, z, rz: Math.PI }));
-  ctx.physics.addBox(x - 0.9, H, z0, x + 0.9, H + 0.6, z1, 'skylight'); ctx.physics.addBox(x - 0.15, H, z0, x + 0.15, H + 1.7, z1, 'roof-edge');
+  tejado(ctx.physics, { x, z: (z0 + z1) / 2, w: 2, d: z1 - z0 }, H, 1.7, 8, 'roof-edge', { cierra: 'x', resto: 'skylight' });
 
   // Casetones de escalera, con cubierta de teja
   const teja = mat(0xc4714f, { flatShading: true, superficie: 'teja' }), muro = pared(0xeac987);
@@ -98,7 +99,7 @@ function azoteaResidencia(ctx, H) {
     const r = { x0: cx - w / 2, x1: cx + w / 2, z0: cz - d / 2, z1: cz + d / 2 };
     caja(ctx, r, H, H + 2.4, muro, 'roof');
     ctx.add(mesh(new THREE.ConeGeometry(0.7072, 0.7, 4).rotateY(Math.PI / 4).scale(w + 0.5, 1, d + 0.5), teja, { x: cx, y: H + 2.75, z: cz }));
-    ctx.physics.addBox(cx - w / 4, H + 2.4, cz - d / 4, cx + w / 4, H + 2.85, cz + d / 4, 'roof');
+    tejado(ctx.physics, { x: cx, z: cz, w: w + 0.5, d: d + 0.5 }, H + 2.4, 0.7, 5, 'roof', { resto: 'teja' });
   }
   for (const [x2, z2] of [[12, -8], [12, -5.8], [12, 6], [12, 8.2]]) aire(ctx, x2, H, z2, 1.6, 1.4);
   // Tubos de ventilación

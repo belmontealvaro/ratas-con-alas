@@ -23,7 +23,7 @@ export class Alturas {
     const rt = (n, tipo, filtro) => new THREE.WebGLRenderTarget(n, n, { type: tipo, minFilter: filtro, magFilter: filtro, depthBuffer: false });
     const a = rt(LADO, THREE.FloatType, THREE.NearestFilter), b = rt(LADO, THREE.FloatType, THREE.NearestFilter);
     a.depthBuffer = true;
-    this.rt = rt(LADO, THREE.HalfFloatType, THREE.LinearFilter);
+    this.rt ||= rt(LADO, THREE.HalfFloatType, THREE.LinearFilter);
     const M = EXTENSION / 2, cam = new THREE.OrthographicCamera(-M, M, M, -M, 0, TECHO - FONDO);
     cam.position.set(0, TECHO, 0); cam.up.set(0, 0, -1); cam.lookAt(0, 0, 0); cam.updateMatrixWorld();
     // solo el escenario: ni personas, ni palomas, ni nada transparente

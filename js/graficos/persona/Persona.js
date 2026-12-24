@@ -82,7 +82,7 @@ export class Persona extends THREE.Group {
     const cada = v.visible ? A.ritmo.find(([d]) => v.dist < d)[1] : A.ritmoFuera;
     if (this._turno % cada === 0) {
       v.visible = false;
-      const lod = this.avatar.lods[v.dist > A.lodCerca ? 1 : 0];
+      const lod = this.avatar.lods[v.dist > A.lodCerca * (this.malla.geometry === this.avatar.lods[1] ? 0.94 : 1.06) ? 1 : 0];   // con holgura: no parpadea en el límite
       if (this.malla.geometry !== lod) this.malla.geometry = lod;
       this.actualizarPose(Math.min(this._dt, 0.25));
       this._dt = 0;

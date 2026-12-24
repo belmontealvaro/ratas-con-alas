@@ -31,8 +31,7 @@ const RETOQUES = {
   bathe: { title: 'Spa de estudiantes', desc: 'Báñate en la fuente del patio', where: () => ({ x: 1.15, y: 0.5, z: 0 }) },
   steal: { title: 'Merienda robada', desc: 'Roba comida de una mesa del patio o de la terraza de los mayores' },
   court: { title: 'Amor de residencia' },
-  photobomb: { desc: 'Sal en la foto de un turista' },
-  tip: { desc: 'Pesca una moneda en la fuente y déjala en el sombrero del músico, junto al hospital', where: (g) => (g.player.carried?.type === 'coin' ? g.humans.hatPos : { x: 1.15, y: 0.5, z: 0 }) },
+  tip: { desc: 'Pesca una moneda en la fuente y déjala en el sombrero del músico, junto al hospital (toca de día y sin lluvia)', where: (g) => (g.player.carried?.type !== 'coin' ? { x: 1.15, y: 0.5, z: 0 } : g.humans.list.some((h) => h.role === 'busker' && !h.away) && g.humans.hatPos) },
   balloon: { desc: 'Vuela contra el globo de un niño (juegan en la pista del parque)' },
   nest: { desc: 'Lleva 5 ramitas (caen bajo los árboles) a la azotea del hospital y construye tu nido' },
 };

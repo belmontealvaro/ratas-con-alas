@@ -18,6 +18,8 @@ export class EventBus {
       try { fn(payload); } catch (e) { console.error(`[EventBus] error en '${type}':`, e); }
     }
     const any = this.map.get('*');
-    if (any) for (const fn of any) fn({ type, ...payload });
+    if (any) for (const fn of [...any]) {
+      try { fn({ type, ...payload }); } catch (e) { console.error(`[EventBus] error en '*' (${type}):`, e); }
+    }
   }
 }

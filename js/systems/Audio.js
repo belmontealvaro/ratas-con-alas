@@ -6,19 +6,34 @@
 import { CONFIG } from '../config.js';
 import { clamp, rand } from '../core/utils.js';
 
+const VOLUMEN = 0.7;   // si el ajuste guardado no vale
+const volumenValido = (v) => (Number.isFinite(+v) && v !== null && v !== '' ? clamp(+v, 0, 1) : VOLUMEN);
+
 export class AudioSystem {
   constructor(game) {
     this.game = game;
     this.ctx = null;
     this.master = null;
-    this.muted = false;
+    this.volumen = volumenValido(game.settings.volume);
+    // En pausa o con la pestaña oculta se para todo (si no, el viento y la lluvia seguían sonando)
+    game.events.on('pause', () => this._sincronizar());
+    document.addEventListener('visibilitychange', () => this._sincronizar());
     // Ningún sonido puede romper el juego: todos los métodos van protegidos
-    const skip = new Set(['constructor', 'update', 'unlock']);
+    const skip = new Set(['constructor', 'update', 'unlock', 'setVolume']);
     for (const k of Object.getOwnPropertyNames(AudioSystem.prototype)) {
       if (skip.has(k) || k.startsWith('_') || typeof this[k] !== 'function') continue;
       const fn = this[k].bind(this);
-      this[k] = (...a) => { if (!this.ctx) return; try { return fn(...a); } catch (e) { if (!this._warned) { console.warn('[Audio]', e); this._warned = true; } } };
+      this[k] = (...a) => { if (!this._suena) return; try { return fn(...a); } catch (e) { if (!this._warned) { console.warn('[Audio]', e); this._warned = true; } } };
     }
+  }
+
+  // ¿Merece la pena crear sonidos? Con el contexto parado se amontonarían y saldrían todos de golpe
+  get _suena() { return this.ctx?.state === 'running' && this.volumen > 0; }
+
+  _sincronizar() {
+    if (!this.ctx) return;
+    const p = this.game.paused || document.hidden ? this.ctx.suspend() : this.ctx.resume();
+    p?.catch?.(() => {});
   }
 
   // Llamar desde un gesto del usuario
@@ -29,14 +44,17 @@ export class AudioSystem {
       if (!AC) return;
       this.ctx = new AC();
       this.master = this.ctx.createGain();
-      this.master.gain.value = CONFIG.audio.master * (this.game.settings.volume ?? 0.7);
+      this.master.gain.value = CONFIG.audio.master * this.volumen;
       this.master.connect(this.ctx.destination);
       this._noise = this._makeNoise();
       this._ambient();
     } catch (e) { console.warn('Audio no disponible', e); this.ctx = null; }
   }
 
-  setVolume(v) { if (this.master) this.master.gain.value = CONFIG.audio.master * v; }
+  setVolume(v) {
+    this.volumen = volumenValido(v);
+    if (this.master) this.master.gain.value = CONFIG.audio.master * this.volumen;
+  }
 
   _makeNoise() {
     const len = this.ctx.sampleRate * 2;
@@ -78,7 +96,7 @@ export class AudioSystem {
   }
 
   _tone({ type = 'sine', f0, f1 = f0, dur = 0.2, vol = 0.3, pos = null, attack = 0.01, filter = null, delay = 0 }) {
-    if (!this.ctx) return;
+    if (!this._suena) return;
     const t = this.ctx.currentTime + delay;
     const o = this.ctx.createOscillator(); o.type = type;
     o.frequency.setValueAtTime(f0, t);
@@ -92,7 +110,7 @@ export class AudioSystem {
   }
 
   _noiseHit({ dur = 0.15, vol = 0.3, freq = 1200, q = 1, type = 'bandpass', pos = null, delay = 0, sweep = null }) {
-    if (!this.ctx) return;
+    if (!this._suena) return;
     const t = this.ctx.currentTime + delay;
     const s = this.ctx.createBufferSource(); s.buffer = this._noise;
     const f = this.ctx.createBiquadFilter(); f.type = type; f.frequency.setValueAtTime(freq, t); f.Q.value = q;
@@ -104,7 +122,6 @@ export class AudioSystem {
 
   // ---------------- Sonidos del juego ----------------
   coo(pitch = 1, vol = 0.6, pos = null) {
-    if (!this.ctx) return;
     // "rru-cu-cuuu": tres sílabas graves con vibrato
     const notes = [[0, 0.16, 520, 420], [0.2, 0.12, 470, 430], [0.36, 0.42, 500, 360]];
     for (const [d, dur, a, b] of notes) {
@@ -127,7 +144,7 @@ export class AudioSystem {
     for (let i = 0; i < n; i++) this._noiseHit({ dur: 0.07, vol: 0.18 * vol, freq: rand(500, 900), q: 0.7, delay: i * 0.075, pos });
   }
   peck() { this._noiseHit({ dur: 0.03, vol: 0.25, freq: 2500, q: 3 }); this._noiseHit({ dur: 0.03, vol: 0.2, freq: 2200, q: 3, delay: 0.07 }); }
-  plop() { this._tone({ type: 'sine', f0: 600, f1: 220, dur: 0.12, vol: 0.12 }); }
+  plop(pos = null) { this._tone({ type: 'sine', f0: 600, f1: 220, dur: 0.12, vol: 0.12, pos }); }
   splat(pos) { this._noiseHit({ dur: 0.18, vol: 0.5, freq: 900, sweep: 200, q: 0.8, type: 'lowpass', pos }); this._tone({ f0: 180, f1: 70, dur: 0.12, vol: 0.25, pos }); }
   splash() { this._noiseHit({ dur: 0.35, vol: 0.35, freq: 2500, sweep: 800, q: 0.6 }); }
   sip() { for (let i = 0; i < 3; i++) this._tone({ f0: 900, f1: 1400, dur: 0.05, vol: 0.08, delay: i * 0.12 }); }
@@ -156,14 +173,13 @@ export class AudioSystem {
   }
   step(wet) { this._noiseHit({ dur: 0.025, vol: wet ? 0.12 : 0.06, freq: wet ? 1500 : 3500, q: 2 }); }
   honk(pos) { this._tone({ type: 'sawtooth', f0: 392, dur: 0.35, vol: 0.18, filter: 1500, pos }); this._tone({ type: 'sawtooth', f0: 494, dur: 0.35, vol: 0.14, filter: 1500, pos }); }
-  yell(kid = false) {
+  yell(kid = false, pos = null) {
     const b = kid ? 520 : 240;
-    this._tone({ type: 'sawtooth', f0: b * 1.3, f1: b, dur: 0.3, vol: 0.12, filter: 1400 });
-    this._tone({ type: 'sawtooth', f0: b * 1.5, f1: b * 0.9, dur: 0.35, vol: 0.1, filter: 1400, delay: 0.32 });
+    this._tone({ type: 'sawtooth', f0: b * 1.3, f1: b, dur: 0.3, vol: 0.12, filter: 1400, pos });
+    this._tone({ type: 'sawtooth', f0: b * 1.5, f1: b * 0.9, dur: 0.35, vol: 0.1, filter: 1400, delay: 0.32, pos });
   }
   timbre(pos) { this._tone({ f0: 784, dur: 0.5, vol: 0.3, pos }); this._tone({ f0: 622, dur: 0.8, vol: 0.3, pos, delay: 0.4 }); }
   bell() {
-    if (!this.ctx) return;
     const pos = this.game.world.anchors.belfry;
     for (const [f, v, d] of [[220, 0.5, 4], [440, 0.25, 3], [550, 0.15, 2.5], [660, 0.12, 2], [880, 0.08, 1.5]]) {
       this._tone({ type: 'sine', f0: f, f1: f * 0.995, dur: d, vol: v, attack: 0.005, pos: { x: pos.x, y: pos.y, z: pos.z } });

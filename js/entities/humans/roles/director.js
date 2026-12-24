@@ -7,7 +7,7 @@ const RONDA = [[-3.3, 3.3], [-3.3, -3.3], [3.3, -3.3], [3.3, 3.3]];
 const ENTRADA = [0, 3.6];            // arco del zaguán, visto desde el patio
 const PUERTA = [0, 17.8];
 const ESQUINA = 3.3, FRENTE = 3;
-const PATIO = 8.2;
+const PATIO = 8.2, TECHO = 5;       // más arriba (tejados) no se entera
 
 const FRASES = {
   pooped: ['¡La camisa nueva!', '¡Esto va al parte de incidencias!', '¡A ti te rescindo el contrato!', '¡Con el día de puertas abiertas que tengo!'],
@@ -35,12 +35,12 @@ export const director = {
     g.events.on('timbre', () => {
       if (h.enPuerta) { h.say(FRASES.timbre); return; }
       h.enPuerta = true; h.pausa = 0;
-      h.ruta = [...rodeo(h.pos), ENTRADA, PUERTA];
+      h.ruta = [...rodeo(h.pos), PUERTA];
       irA(h, h.ruta.shift());
     });
     g.events.on('splat', (e) => {
       if (e.owner !== 'player' || e.kind === 'human' || (h.siguienteQueja || 0) > g.time) return;
-      if (Math.abs(e.point.x) > PATIO || Math.abs(e.point.z) > PATIO || h.pos.distanceTo(e.point) > 12) return;
+      if (Math.abs(e.point.x) > PATIO || Math.abs(e.point.z) > PATIO || e.point.y > TECHO || h.pos.distanceTo(e.point) > 12) return;
       h.siguienteQueja = g.time + 5;
       h.say(FRASES.patio);
     });
@@ -67,9 +67,10 @@ export const director = {
 
 // Esquinas por las que pasar para llegar al zaguán sin pisar la fuente
 function rodeo({ x, z }) {
-  if (z > FRENTE) return [];
+  if (z > ENTRADA[1]) return [];      // ya está en el zaguán
+  if (z > FRENTE) return [ENTRADA];
   const lado = x < 0 ? -ESQUINA : ESQUINA;
-  return Math.abs(x) < FRENTE ? [[lado, -ESQUINA], [lado, ESQUINA]] : [[lado, ESQUINA]];
+  return Math.abs(x) < FRENTE ? [[lado, -ESQUINA], [lado, ESQUINA], ENTRADA] : [[lado, ESQUINA], ENTRADA];
 }
 
 function irA(h, [x, z]) { h.goal = { x, z }; }

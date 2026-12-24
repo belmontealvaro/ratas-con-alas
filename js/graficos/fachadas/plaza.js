@@ -79,7 +79,7 @@ export function bajos(o, parent, { cx, w, color, seed }) {
       for (let k = 0; k < 8; k++) o.detalle.caja(M, 0.022, 0.014, 0.008, xP - wP / 2 - 0.25 + (k % 2) * 0.06, 1.27 + (k >> 1) * 0.04, 0.023, '#e8e6df');
     } else if (cerrada) o.lamas(M, xP, hP / 2, -0.06, wP, hP, '#9da1a2', { paso: 0.075, brillo: 0.8 });
     else { o.puerta(M, xP, 0, wP, hP, tono, { cristal: true }); o.cristal(M, xP, hP / 2 + 0.05, wP - 0.12, hP - 0.14, { clase: 1, suelo: hP / 2, techo: 1.6, ancho: 1.6, encendidas: cerrada ? 0 : 0.7 }); }
-    o.rotulos.push({ M: M.clone().multiply(new THREE.Matrix4().makeTranslation(x + T * 0.46, 3.3, 0)), w: T * 0.78, h: 0.58, texto: nombre, fondo: tono });
+    o.rotulos.push({ M: M.clone().multiply(new THREE.Matrix4().makeTranslation(x + T * 0.46, 3.52, 0)), w: T * 0.78, h: 0.5, texto: nombre, fondo: tono });
   }
 }
 

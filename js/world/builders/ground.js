@@ -8,9 +8,12 @@ export function buildGround(ctx) {
   const { plazaHalf: P, roadOuter: RO, sidewalkOuter: SO } = CONFIG.world;
 
   // Asfalto: todo el suelo base
+  // (llega más allá de la niebla: desde el límite de vuelo no se ve el borde)
+  const LADO = 1040, asfalto = asphaltTexture();
+  asfalto.repeat.set(LADO * 3 / 26, LADO * 3 / 26);
   const asphalt = new THREE.Mesh(
-    new THREE.PlaneGeometry(260, 260),
-    new THREE.MeshStandardMaterial({ map: asphaltTexture(), roughness: 0.95, userData: { superficie: 'asfalto' } }),
+    new THREE.PlaneGeometry(LADO, LADO),
+    new THREE.MeshStandardMaterial({ map: asfalto, roughness: 0.95, userData: { superficie: 'asfalto' } }),
   );
   asphalt.rotation.x = -Math.PI / 2;
   asphalt.receiveShadow = true;
@@ -33,6 +36,8 @@ export function buildGround(ctx) {
   for (const s of [-1, 1]) {
     ctx.add(box(P * 2 + 0.3, 0.1, 0.3, curbMat, { x: 0, y: 0.05, z: s * (P + 0.15) }));
     ctx.add(box(0.3, 0.1, P * 2 + 0.3, curbMat, { x: s * (P + 0.15), y: 0.05, z: 0 }));
+    ctx.physics.addBoxAt(0, 0, s * (P + 0.15), P * 2 + 0.3, 0.1, 0.3, 'sidewalk');
+    ctx.physics.addBoxAt(s * (P + 0.15), 0, 0, 0.3, 0.1, P * 2, 'sidewalk');
   }
 
   // Acera exterior (baldosas) — anillo entre RO y SO

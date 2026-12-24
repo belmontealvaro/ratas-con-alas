@@ -1,7 +1,8 @@
 // Resto de la ciudad: manzanas de relleno alrededor de la plaza para que
 // desde los tejados no se vea el vacío. Pocas mallas y materiales (se fusionan).
 import * as THREE from 'three';
-import { mesh, mat } from '../../core/utils.js';
+import { CONFIG } from '../../config.js';
+import { mesh, mat, seeded } from '../../core/utils.js';
 import { G } from '../../graficos/registro.js';
 import { facadeTexture } from '../textures.js';
 
@@ -17,19 +18,33 @@ export function buildCity(ctx) {
   });
   const roofMat = mat(0x8a6a58, { superficie: 'azotea' });
   const LIM = 47, FAR = 110, STEP = 16;
-  for (let x = -FAR; x < FAR; x += STEP) {
+  const { sidewalkOuter, buildingDepth } = CONFIG.world, FONDO = sidewalkOuter + buildingDepth * 2 + 14.5;   // detrás de las casas que cierran las calles
+  for (let gx = -FAR; gx < FAR; gx += STEP) {
     for (let z = -FAR; z < FAR; z += STEP) {
-      const cx = x + STEP / 2, cz = z + STEP / 2;
+      const cx = gx + STEP / 2, cz = z + STEP / 2;
       if (Math.abs(cx) < LIM + STEP / 2 && Math.abs(cz) < LIM + STEP / 2) continue;   // la plaza y su anillo
       if (Math.abs(cz) < 8 && Math.abs(cx) < 70) continue;                              // calles laterales
       if (Math.abs(cx) < 5 || Math.abs(cz) < 5) continue;                               // avenidas
-      const w = STEP - 4 - rng() * 2, d = STEP - 4 - rng() * 2;
+      let w = STEP - 4 - rng() * 2, x = cx; const d = STEP - 4 - rng() * 2;
+      if (Math.abs(cz) < 8 && Math.abs(cx) - w / 2 < FONDO) { const fin = Math.abs(cx) + w / 2; w = fin - FONDO; x = Math.sign(cx) * (fin - w / 2); }
       const h = 10 + Math.floor(rng() * 5) * 3.2;
-      const m = mesh(cajaFachada(w, h, d), mats[Math.floor(rng() * mats.length)], { x: cx, y: h / 2, z: cz });
+      const m = mesh(cajaFachada(w, h, d), mats[Math.floor(rng() * mats.length)], { x, y: h / 2, z: cz });
       ctx.add(m);
-      ctx.add(mesh(new THREE.BoxGeometry(w + 0.4, 0.4, d + 0.4), roofMat, { x: cx, y: h + 0.2, z: cz }));
-      ctx.physics.addBox(cx - w / 2, 0, cz - d / 2, cx + w / 2, h + 0.4, cz + d / 2, 'roof');
+      ctx.add(mesh(new THREE.BoxGeometry(w + 0.4, 0.4, d + 0.4), roofMat, { x, y: h + 0.2, z: cz }));
+      ctx.physics.addBox(x - w / 2, 0, cz - d / 2, x + w / 2, h + 0.4, cz + d / 2, 'roof');
     }
+  }
+  horizonte(ctx, mats, roofMat, FAR, STEP);
+}
+
+// Seis filas más de manzanas, ya fuera del límite de vuelo: desde el borde no se ve el vacío. Sin colisión.
+function horizonte(ctx, mats, roofMat, dentro, paso) {
+  const rng = seeded(43), fuera = dentro + paso * 6;
+  for (let x = -fuera + paso / 2; x < fuera; x += paso) for (let z = -fuera + paso / 2; z < fuera; z += paso) {
+    if (Math.max(Math.abs(x), Math.abs(z)) < dentro + 2) continue;
+    const w = paso - 4 - rng() * 2, d = paso - 4 - rng() * 2, h = 10 + Math.floor(rng() * 5) * 3.2;
+    ctx.add(mesh(cajaFachada(w, h, d), mats[Math.floor(rng() * mats.length)], { x, y: h / 2, z, cast: false }));
+    ctx.add(mesh(new THREE.BoxGeometry(w + 0.4, 0.4, d + 0.4), roofMat, { x, y: h + 0.2, z, cast: false }));
   }
 }
 

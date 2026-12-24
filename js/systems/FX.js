@@ -5,6 +5,7 @@ import { rand } from '../core/utils.js';
 import { G } from '../graficos/registro.js';
 
 const N = 900;
+const ROCE_PLUMA = 1.2;   // frenado de las plumas, por segundo
 
 export class FX {
   constructor(game) {
@@ -113,7 +114,8 @@ export class FX {
       f.life -= dt;
       f.phase += dt * 3;
       f.vel.y = Math.max(f.vel.y - 3 * dt, -0.35);
-      f.vel.x *= 0.98; f.vel.z *= 0.98;
+      const roce = Math.exp(-ROCE_PLUMA * dt);
+      f.vel.x *= roce; f.vel.z *= roce;
       f.m.position.x += (f.vel.x + Math.sin(f.phase) * 0.4) * dt;
       f.m.position.y += f.vel.y * dt;
       f.m.position.z += f.vel.z * dt;

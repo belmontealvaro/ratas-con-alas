@@ -10,6 +10,7 @@ import { crearPersona } from '../modelos.js';
 import { PATHS, MAPA } from '../../world/layout.js';
 import { rand, pick, damp, dampAngle, chance } from '../../core/utils.js';
 import { ROLES } from './roles/index.js';
+import { esquivar, haciaCasa } from './caminos.js';
 
 const H = CONFIG.humans;
 
@@ -41,6 +42,7 @@ export class Human {
     this.nightOwl = chance(0.35);
     this.away = false;
     this._tmp = new THREE.Vector3();
+    this._avisos = new Map();     // cosas pendientes, en tiempo de juego
     if (this.R.balloon) this.giveBalloon();
 
     if (this.seat) {
@@ -94,14 +96,30 @@ export class Human {
 
   say(list, dur = 2.2) { this.game.bubbles?.say(this, pick(list), dur); }
 
+  /** Ejecuta fn dentro de seg segundos de juego (se para con la pausa). Una misma clave sustituye a la anterior. */
+  dentroDe(seg, clave, fn) { this._avisos.set(clave, { t: seg, fn }); }
+
+  _avisar(dt) {
+    for (const [clave, a] of this._avisos) if ((a.t -= dt) <= 0) { this._avisos.delete(clave); a.fn(); }
+  }
+
+  espantar(seg) {
+    this.shooing = true; this.model.anim.shoo = 1;
+    this.dentroDe(seg, 'espantar', () => { this.shooing = false; this.model.anim.shoo = 0; });
+  }
+
   // ---------- Caminar ----------
   pickNext() {
     const adj = PATHS.adj[this.node];
     let opts = adj.filter((n) => n !== this.lastNode);
     if (!opts.length) opts = adj;
     this.lastNode = this.node;
-    this.node = pick(opts);
-    const n = PATHS.nodes[this.node];
+    this.irA(this.wantsHome() ? haciaCasa(this.node) : pick(opts));
+  }
+
+  irA(nodo) {
+    const n = PATHS.nodes[nodo];
+    this.node = nodo;
     this.goal = { x: n.x + rand(-0.8, 0.8), z: n.z + rand(-0.8, 0.8) };
   }
 
@@ -109,11 +127,18 @@ export class Human {
     const dx = this.goal.x - this.pos.x, dz = this.goal.z - this.pos.z;
     const d = Math.hypot(dx, dz);
     const sp = this.baseSpeed * speedMul * (this.hurry > 0 ? 1.6 : 1);
-    if (d < 0.3) return true;
+    const lado = d > 0.01 ? esquivar(this, dx / d, dz / d) : 0;
+    if (d < 0.3 || (lado && d < 1)) return true;      // si hay alguien justo en el sitio, vale con llegar cerca
     this.speed = damp(this.speed, sp, 4, dt);
-    this.pos.x += (dx / d) * this.speed * dt;
-    this.pos.z += (dz / d) * this.speed * dt;
-    this.yaw = dampAngle(this.yaw, Math.atan2(dx, dz), 6, dt);
+    this.desvio = damp(this.desvio || 0, lado, 5, dt);
+    let mx = dx / d - this.desvio * dz / d, mz = dz / d + this.desvio * dx / d;
+    const paso = this.speed * dt, L = Math.hypot(mx, mz);
+    mx /= L; mz /= L;
+    // apartarse no vale para meterse en una pared
+    if (this.game.world.physics.pointInside(this.pos.x + mx * (paso + 0.2), this.pos.y + 0.6, this.pos.z + mz * (paso + 0.2))) { mx = dx / d; mz = dz / d; this.desvio = 0; }
+    this.pos.x += mx * paso;
+    this.pos.z += mz * paso;
+    this.yaw = dampAngle(this.yaw, Math.atan2(mx, mz), 6, dt);
     this.moving = true;
     return false;
   }
@@ -160,8 +185,7 @@ export class Human {
     g.events.emit('balloon', { human: this });
     g.addScore(15, 'globo');
     g.bubbles?.float('+15', wp);
-    clearTimeout(this._bT);
-    this._bT = setTimeout(() => this.giveBalloon(), 60000);   // los padres compran otro
+    this.dentroDe(H.globoNuevo, 'globo', () => this.giveBalloon());   // los padres compran otro
   }
 
   // ---------- Reacciones ----------
@@ -171,12 +195,12 @@ export class Human {
     this.hurry = 10;
     this.say(this.R.frases?.pooped || PHRASES.pooped);
     this.R.onPooped?.(this);
-    this.game.audio?.yell(this.isKid);
-    clearTimeout(this._wipeT);
-    this._wipeT = setTimeout(() => {
+    this.game.audio?.yell(this.isKid, this.pos);
+    this.model.anim.wipe = 0;
+    this.dentroDe(H.limpiarse[0], 'limpiarse', () => {
       this.model.anim.wipe = 1;
-      setTimeout(() => { this.model.anim.wipe = 0; this.game.poop.clearOn(this.model.head); this.game.poop.clearOn(this.model.torsoMesh); }, 1800);
-    }, 7000);
+      this.dentroDe(H.limpiarse[1], 'limpia', () => { this.model.anim.wipe = 0; this.game.poop.clearOn(this.model.head); this.game.poop.clearOn(this.model.torsoMesh); });
+    });
   }
 
   onHeadLanding() {
@@ -193,22 +217,25 @@ export class Human {
     const R = this.R, night = !!this.game.day?.isNight, rain = !!this.game.weather?.raining;
     if (R.home === 'vanish') {
       const gone = night || (R.leavesInRain && rain);
-      if (gone !== this.away) { this.away = gone; this.model.visible = !gone; }
+      if (gone !== this.away) this._ausentar(gone);
       return this.away;
     }
     if (R.home !== 'walk' || this.nightOwl) return false;
-    if (night && !this.away && PATHS.nodes[this.node]?.tag === 'sidewalk' && this._arrived) {
-      this.away = true; this.model.visible = false;
-    } else if (!night && this.away) {
-      this.away = false; this.model.visible = true;
-    }
+    if (night && !this.away && this.enCasa) this._ausentar(true);
+    else if (!night && this.away) this._ausentar(false);
     return this.away;
+  }
+
+  _ausentar(si) {
+    this.away = si; this.model.visible = !si;
+    this.moving = false; this.speed = 0; this.angry = 0; this.enCasa = false;   // que no asuste a nadie sin estar
   }
 
   wantsHome() { return this.R.home === 'walk' && !this.nightOwl && !!this.game.day?.isNight; }
 
   // ---------- Bucle ----------
   update(dt) {
+    this._avisar(dt);
     if (this._awayCheck()) return;
     const prev = this._tmp.copy(this.pos).clone();
     this.angry = Math.max(0, this.angry - dt);
@@ -238,10 +265,9 @@ export class Human {
     if (p.platform === this.platform) {
       this.annoy -= dt;
       if (this.annoy <= 0) {
-        this.shooing = true; a.shoo = 1;
+        this.espantar(0.9);
         p.takeoff(true); p.vel.y = 3; p.vel.x += rand(-2, 2); p.vel.z += rand(-2, 2);
         this.say(PHRASES.shoo);
-        setTimeout(() => { this.shooing = false; a.shoo = 0; }, 900);
       }
     }
 

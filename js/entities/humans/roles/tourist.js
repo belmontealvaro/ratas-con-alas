@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../../../config.js';
 import { dampAngle, pick, rand } from '../../../core/utils.js';
+import { siguiente } from '../caminos.js';
 import { walker } from './walker.js';
 import { MAPA, PATHS } from '../../../world/layout.js';
 
@@ -46,7 +47,7 @@ export const tourist = {
       const cerca = h.mgr.photoSubjects.find((s) => aTiro(s, PATHS.nodes[llegado]));
       if (cerca) empezar(h, cerca);
     }
-    if (h.plan) irA(h, siguiente(llegado, h.plan.nodo));
+    if (h.plan) h.irA(siguiente(llegado, h.plan.nodo));
   },
 };
 
@@ -63,7 +64,7 @@ function posar(h, dt) {
   h.model.anim.photo = 1;
   ph.t -= dt;
   if (ph.t > 0) return;
-  if (ph.hechas < F.rafaga) {
+  if (ph.hechas < F.rafaga && !h.game.weather?.raining) {     // si rompe a llover, guarda la cámara
     ph.hechas++;
     ph.t = ph.hechas < F.rafaga ? F.entreFotos : F.guardar;
     flash(h, ph);
@@ -92,23 +93,6 @@ function elegirPlan(h, desde, anterior) {
   return mejor;
 }
 
-// Primer cruce del camino más corto entre dos nodos
-function siguiente(desde, hasta) {
-  const previo = new Map([[hasta, hasta]]), cola = [hasta];
-  while (cola.length) {
-    const n = cola.shift();
-    if (n === desde) return previo.get(n);
-    for (const v of PATHS.adj[n]) if (!previo.has(v)) { previo.set(v, n); cola.push(v); }
-  }
-  return pick(PATHS.adj[desde]);
-}
-
-function irA(h, nodo) {
-  const n = PATHS.nodes[nodo];
-  h.node = nodo;
-  h.goal = { x: n.x + rand(-0.8, 0.8), z: n.z + rand(-0.8, 0.8) };
-}
-
 function texturaDestello() {
   const c = document.createElement('canvas'); c.width = c.height = 64;
   const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -122,7 +106,7 @@ function flash(h, ph) {
   const camPos = h.model.cam ? h.model.cam.getWorldPosition(new THREE.Vector3()) : h.pos.clone().setY(1.6);
   mgr.flashLight.position.copy(camPos);
   mgr.flashLight.intensity = 25;
-  mgr.destello.position.copy(camPos); mgr.destello.visible = true;
+  mgr.destello.position.copy(camPos); mgr.destello.scale.setScalar(1.5); mgr.destello.visible = true;
   mgr._flashT = F.destello;
   g.audio?.shutter?.(camPos);
   // ¿Sale la paloma en la foto? (cuenta una vez por ráfaga)

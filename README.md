@@ -22,6 +22,7 @@ Para jugar en local: `python servidor.py` y abre http://localhost:8771.
 | Q | Arrullar (las palomas cercanas te siguen) |
 | X | Sentarse (recupera energía más rápido) |
 | Rueda | Zoom de cámara |
+| L / N | Lluvia sí o no / minimapa |
 | H / P / M / Esc | Ayuda / modo foto / silencio / pausa |
 
 ## Mapas
@@ -57,18 +58,19 @@ js/
     World.js          monta el escenario con "builders" y fusiona mallas estáticas
     layout.js         reexporta los datos del mapa elegido
     mapas/            ★ un archivo por mapa (datos puros): plaza, residencia · index.js elige · caminos.js ayuda con el grafo
-    Physics.js        colisiones: cajas, cilindros y anillos con tapa posable
+    Physics.js        colisiones: cajas, cilindros y anillos con tapa posable · Rayos.js los rayos
     Perches.js        posaderos en altura para la IA
     textures.js       texturas procedurales (canvas)
     builders/         ground, buildings, church, fountain, statue, props, cafe (plaza)
     builders/residencia/  terreno, residencia, patio, fuente, mayores, hospital, mural, entorno, mobiliario, piezas
   entities/
     PigeonModel.js    malla y animación de paloma (jugador y NPC)
-    Player.js         controlador de la paloma del jugador
-    NpcPigeons.js     bandada con IA (comer, huir, posarse, seguir, cortejo)
+    Player.js         controlador de la paloma del jugador (jugador/vuelo.js y jugador/acciones.js)
+    NpcPigeons.js     gestor de la bandada · palomas/ tiene la IA y el vuelo de cada una
     HumanModel.js     malla y animación de humano
     humans/
       Humans.js       gestor: crea a todos a partir de los roles
+      caminos.js      rutas por el grafo del mapa
       Human.js        lo común: andar, reaccionar a la caca, paraguas, globo, cabeza posable
       roles/          ★ un archivo por rol: walker, kid, feeder, reader, diner, tourist, busker, director
     Cars.js           coches con recorrido y frenado
@@ -89,6 +91,7 @@ js/
   data/missions.js    ★ misiones de la plaza (datos)
   data/misiones-residencia.js  ★ misiones de la residencia
   ui/HUD.js           marcador, misiones, indicador de objetivo, menús
+  ui/Indicador.js     flecha hacia el objetivo de la misión
   ui/Bubbles.js       bocadillos y puntos flotantes
   ui/Minimap.js       minimapa
 ```
@@ -97,7 +100,7 @@ js/
 
 - **Nuevo mapa**: copia `js/world/mapas/residencia.js` (medidas, caminos, zonas de la IA, minimapa y textos), regístralo en `mapas/index.js`, crea sus builders en `builders/<mapa>/` y elígelos en `World.js`. Los builders deben dejar en `ctx.anchors`: `fountain`, `belfry` (dónde va el nido), `highestPoint`, `benches`, `cafeTables` y `statue` o `foco`. Los muros solo pueden ser cajas alineadas con los ejes o cilindros.
 - **Ajustar el juego**: casi todo está en `js/config.js` (velocidades, energía, número de NPCs, duración del día…).
-- **Nueva misión**: añade una entrada en `js/data/missions.js`. Usa un `event` del bus (ver abajo) con un `filter`, o un `check(game)` que se sondea cada frame.
+- **Nueva misión**: añade una entrada en `js/data/missions.js`. Usa un `event` del bus (ver abajo) con un `filter`, o un `check(game)` que se sondea cada frame. Con `distinto(e, game)`, que devuelve una clave, lo mismo no cuenta dos veces; con `valor(game)` el contador sigue un número que sube y baja.
 - **Nuevo objeto en el escenario**: crea un builder en `js/world/builders/` (recibe `ctx`), y añádelo a `BUILDERS` en `World.js`. Con `ctx.solid(mesh, 'etiqueta')` cualquier malla pasa a ser sólida y posable. Con `ctx.interactable({...})` responde a la tecla E. Marca con `userData.dynamic = true` lo que se anime (para que no se fusione).
 - **Nuevo objeto comible/cogible**: añade el tipo en `ITEM_TYPES` (config) y su forma en `MESHES` (`systems/Items.js`).
 - **Nuevo sistema** (p. ej. lluvia): clase con `constructor(game)` y `update(dt)`, y regístrala en `SYSTEMS` (`core/Game.js`). Queda accesible como `game.<nombre>`.

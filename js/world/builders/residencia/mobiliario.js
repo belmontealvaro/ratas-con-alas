@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mat, mesh, box } from '../../../core/utils.js';
 import { LAYOUT } from '../../layout.js';
 import { bench, tree, lamps, bin } from '../props.js';
+import { rampa } from '../solidos.js';
 import { palmera, caja } from './piezas.js';
 import { G } from '../../../graficos/registro.js';
 
@@ -22,8 +23,12 @@ export function construirMobiliario(ctx) {
 function columpios(ctx) {
   const J = LAYOUT.juegos, hierro = { superficie: 'hierro' }, rojo = mat(0xc8423a, hierro), azul = mat(0x3a6ec8, hierro), amarillo = mat(0xe8c24a, hierro);
   const x = J.x0 + 6, z = J.z0 + 4;
+  const tx = J.x1 - 6, tz = J.z1 - 5;
+  // Choque de asientos, patas y rampa del tobogán (igual en todos los niveles)
+  for (const o of [-0.7, 0.7]) ctx.physics.addBoxAt(x + o, 0.46, z, 0.5, 0.07, 0.22, 'columpio');
+  for (const s of [-1.63, 1.63]) for (const l of [-1, 1]) for (let i = 0; i < 6; i++) ctx.physics.addCyl(x + s, z + l * (0.88 - i * 0.16), 0.06, i * 0.4, (i + 1) * 0.4, 'columpio', { perch: false });
+  rampa(ctx.physics, { x0: tx - 0.4, x1: tx + 0.4, z0: tz + 0.6, z1: tz + 3.3 }, 1.7, 0.12, 10, 'slide');
   if (G.vehiculos) {
-    const tx = J.x1 - 6, tz = J.z1 - 5;
     G.vehiculos.iniciar(ctx.game).columpios(ctx, x, z, tx, tz);
     ctx.physics.addBoxAt(x, 2.3, z, 3.4, 0.1, 0.16, 'railing');
     ctx.physics.addBox(tx - 0.6, 0, tz - 0.6, tx + 0.6, 1.7, tz + 0.6, 'slide');
@@ -36,7 +41,6 @@ function columpios(ctx) {
     for (const c of [-0.22, 0.22]) ctx.add(box(0.015, 1.85, 0.015, mat(0x444444), { x: x + o + c, y: 1.42, z }));
   }
   // Tobogán
-  const tx = J.x1 - 6, tz = J.z1 - 5;
   caja(ctx, { x0: tx - 0.6, x1: tx + 0.6, z0: tz - 0.6, z1: tz + 0.6 }, 0, 1.7, azul, 'slide');
   ctx.add(box(0.8, 0.08, 3.1, amarillo, { x: tx, y: 0.92, z: tz + 1.95, rx: 0.56 }));
   for (const s of [-0.55, 0.55]) ctx.add(box(0.06, 0.8, 1.2, rojo, { x: tx + s, y: 2.1, z: tz }));

@@ -35,7 +35,7 @@ export class Farolas {
       const c = cam.position.clone().addScaledVector(f, 5);
       const cercanos = this.puntos.map((o) => ({ o, d: o.p.distanceToSquared(c) })).sort((a, b) => a.d - b.d).slice(0, this.luces.length).map((x) => x.o);
       const libres = cercanos.filter((o) => !this.luces.some((l) => l.userData.punto === o));
-      for (const l of this.luces) if (!cercanos.includes(l.userData.punto)) l.userData.sig = libres.shift();
+      for (const l of this.luces) l.userData.sig = cercanos.includes(l.userData.punto) ? null : libres.shift();   // si vuelve a hacer falta, se queda
     }
     for (const l of this.luces) {
       const u = l.userData;

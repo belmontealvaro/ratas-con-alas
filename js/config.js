@@ -26,6 +26,16 @@ export const CONFIG = {
     minPitch: -1.2,
     maxPitch: 1.35,
     followLerp: 10,
+    zoomStep: 1.12,          // factor por muesca de la rueda
+    zoomMin: 0.45,
+    zoomMax: 3,
+    wallMargin: 0.2,         // separación entre la cámara y la pared que la frena
+    targetMargin: 0.07,      // lo mismo para el punto al que mira
+    minRoom: 0.9,            // con menos sitio que esto detrás, la cámara se levanta
+    liftStep: 0.25,          // de cuánto en cuánto prueba (rad)
+    liftLerp: 7,
+    hideDistance: 0.45,      // más cerca que esto, la paloma no se dibuja (taparía toda la vista)
+    floorMargin: 0.08,       // altura mínima de la cámara sobre el suelo que tiene debajo
   },
 
   pigeon: {
@@ -46,6 +56,10 @@ export const CONFIG = {
     glideSink: 0.9,
     flyAccel: 3.2,
     maxAltitude: 60,
+    platformJump: 3,         // si una cabeza o un coche salta más que esto en un fotograma, no arrastra a la paloma
+    bonkSpeed: 9,            // a partir de esta velocidad, chocar contra una pared aturde…
+    bonkFrontal: 6,          // …si se va contra ella y no solo rozándola (m/s hacia la pared)
+    bonkBounce: 0.25,        // rebote: parte de la velocidad del golpe que se devuelve
     // Recursos
     staminaMax: 100,
     staminaFlapCost: 9,      // por segundo subiendo
@@ -63,7 +77,8 @@ export const CONFIG = {
     gravity: 11,
     radius: 0.05,
     splatSize: 0.28,
-    maxSplats: 160,
+    maxSplats: 160,      // manchas en el escenario
+    maxPegadas: 40,      // manchas pegadas a gente, coches…
     lifetime: 6,
   },
 
@@ -74,6 +89,8 @@ export const CONFIG = {
     foodSightRadius: 9,
     followCooRadius: 9,
     followDuration: 25,
+    followFlySpeed: 13,     // tope al volar detrás del jugador
+    separacion: 0.24,       // hueco mínimo entre dos palomas en el suelo
   },
 
   humans: {
@@ -84,6 +101,11 @@ export const CONFIG = {
     kidRunSpeed: 3.2,
     angryTime: 3.2,
     feederThrowEvery: [3, 6],
+    reponerComida: 30,      // s que tarda el camarero en traer otra ración
+    limpiarse: [7, 1.8],    // s que tarda en empezar a limpiarse la caca y lo que dura
+    globoNuevo: 60,         // s hasta que le compran otro globo
+    hueco: 0.55,            // m que se apartan de quien o de lo que tienen delante
+    mirarDelante: 1.6,      // m a los que empiezan a apartarse
     // Turistas: van de monumento en monumento y en cada uno tiran una ráfaga
     fotos: { rafaga: 3, preparar: 1.4, entreFotos: 1.7, guardar: 0.8, alcance: 14, minimo: 3, descanso: [9, 16], destello: 0.16 },
   },
@@ -92,11 +114,14 @@ export const CONFIG = {
     count: 1,
     sight: 10,        // a qué distancia ve palomas
     pounceDist: 1.4,  // desde dónde salta
+    pounceUp: 2.6,    // velocidad hacia arriba del salto
+    gravity: 14,
   },
 
   cars: {
     count: 4,
     speed: 7,
+    pararAnte: 4.6,   // m por delante a los que se para del todo si tiene una paloma
   },
 
   world: {

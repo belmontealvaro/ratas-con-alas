@@ -45,7 +45,8 @@ export function construirHospital(ctx) {
     const v = { x0: t.x0 - VUELO, x1: t.x1 + VUELO, z0: t.z0 - VUELO, z1: t.z1 + VUELO };
     for (let p = 0; p < plantas; p++) {
       const y = base + 0.5 + p * E.planta;
-      caja(ctx, v, y, y + BANDA, blanco, 'ledge');
+      caja(ctx, v, y, y + BANDA, blanco, null);
+      cornisa(ctx, t, v, y, y + BANDA);
     }
     // corona oscura y barandilla
     caja(ctx, { x0: t.x0 - 0.1, x1: t.x1 + 0.1, z0: t.z0 - 0.1, z1: t.z1 + 0.1 }, E.alto - 2.6, E.alto - 0.02, oscuro, null);
@@ -63,6 +64,13 @@ export function construirHospital(ctx) {
   entrada(ctx, E, blanco);
   maquinas(ctx, E);
   azotea(ctx, E, oscuro);
+}
+
+// Solo el vuelo: el resto de la banda está dentro de la torre y ahí no se posa nadie
+function cornisa(ctx, t, v, y0, y1) {
+  const caja = (x0, z0, x1, z1) => ctx.physics.addBox(x0, y0, z0, x1, y1, z1, 'ledge');
+  caja(v.x0, v.z0, v.x1, t.z0); caja(v.x0, t.z1, v.x1, v.z1);
+  caja(v.x0, t.z0, t.x0, t.z1); caja(t.x1, t.z0, v.x1, t.z1);
 }
 
 function entrada(ctx, E, blanco) {
@@ -96,6 +104,7 @@ function azotea(ctx, E, oscuro) {
   // Antena: el punto más alto del barrio
   const ax = -53, az = -21, top = H + 3 + 6;
   ctx.add(mesh(new THREE.CylinderGeometry(0.05, 0.09, 6, 7), oscuro, { x: ax, y: H + 6, z: az }));
+  ctx.physics.addCyl(ax, az, 0.07, H + 3, top - 0.2, 'antenna-top');
   for (const [y, w] of [[top - 0.2, 1.3], [top - 1.2, 1.9], [top - 2.2, 1.3]]) {
     ctx.add(box(w, 0.06, 0.06, oscuro, { x: ax, y, z: az }));
     ctx.physics.addBoxAt(ax, y - 0.05, az, w, 0.08, 0.16, 'antenna-top', { solid: false });

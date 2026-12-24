@@ -7,6 +7,7 @@ import { LAYOUT } from '../../layout.js';
 import { cafeTable } from '../cafe.js';
 import { G } from '../../../graficos/registro.js';
 import { bloque, caja, cara, pretil, fachada, rotulo, maceta, aire, pared } from './piezas.js';
+import { rampa } from '../solidos.js';
 import { ventana } from './residencia.js';
 
 export function construirMayores(ctx) {
@@ -54,9 +55,9 @@ function placas(ctx, x0, x1, z, H) {
   else for (let i = 0; i < n; i++) {
     const x = x0 + (i + 0.5) * 1.1;
     ctx.add(box(1.06, 0.04, 1.9, marco, { x, y: H + 0.55, z, rx: 0.35 }));
-    ctx.add(box(1.0, 0.05, 1.84, panel, { x, y: H + 0.555, z, rx: 0.35 }));
+    ctx.add(box(1.0, 0.04, 1.84, panel, { x, y: H + 0.562, z, rx: 0.35 }));
   }
-  ctx.physics.addBox(x0, H, z - 0.9, x0 + n * 1.1, H + 0.62, z + 0.9, 'solar-panel');
+  rampa(ctx.physics, { x0, x1: x0 + n * 1.1, z0: z - 0.9, z1: z + 0.9 }, H + 0.9, H + 0.25, 5, 'solar-panel', { base: H });
 }
 
 function terraza(ctx) {
@@ -69,7 +70,7 @@ function terraza(ctx) {
       if (!V) ctx.add(box(0.16, 2.7, 0.16, madera, { x, y: 1.35, z }));
       ctx.physics.addBoxAt(x, 0, z, 0.16, 2.7, 0.16, 'post');
     }
-    ctx.physics.addBox(p.x0, 2.68, p.z0, p.x1, 2.9, p.z1, 'pergola');
+    ctx.physics.addBox(p.x0, 2.68, p.z0, p.x1, 2.8, p.z1, 'pergola');
     if (V) continue;
     for (const x of [p.x0, p.x1]) ctx.add(box(0.14, 0.18, p.z1 - p.z0 + 0.5, madera, { x, y: 2.72, z: (p.z0 + p.z1) / 2 }));
     // lona recogida en ondas

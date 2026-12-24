@@ -6,11 +6,13 @@
 //  Emite: 'nest-twig' { count }, 'nest-built'
 // =============================================================
 import * as THREE from 'three';
+import { CONFIG } from '../config.js';
 import { LAYOUT, MAPA } from '../world/layout.js';
-import { rand, mat } from '../core/utils.js';
+import { rand, clamp, mat } from '../core/utils.js';
 import { G } from '../graficos/registro.js';
 
 const NEED = 5;
+const RECARGA = 30;   // energía extra por segundo dentro del nido
 const KEY = 'palomas.nest' + MAPA.guardado;
 
 export class Nest {
@@ -20,7 +22,7 @@ export class Nest {
     // el nido va en una esquina del campanario, lejos de la campana
     this.pos = new THREE.Vector3(b.x - 1.4, b.y, b.z + 1.4);
     this.count = 0;
-    try { this.count = Math.min(NEED, +localStorage.getItem(KEY) || 0); } catch (_) {}
+    try { this.count = clamp(Math.floor(+localStorage.getItem(KEY)) || 0, 0, NEED); } catch (_) {}
 
     // malla del nido: se va completando con cada ramita
     this.group = new THREE.Group();
@@ -64,14 +66,14 @@ export class Nest {
           return;
         }
         if (player.carried?.type !== 'twig') return;
-        const it = player.carried; player.carried = null; g.items.remove(it);
+        const it = player.carried; player.carried = null; it.carriedBy = null; g.items.remove(it);
         self.addTwig();
       },
     });
 
     // soltar una ramita cerca también cuenta
     game.events.on('drop', ({ item, by }) => {
-      if (by !== 'player' || item.type !== 'twig') return;
+      if (by !== 'player' || item.type !== 'twig' || this.built) return;   // ya terminado: la ramita se queda ahí
       if (item.pos.distanceTo(this.pos) > 2) return;
       game.items.remove(item);
       this.addTwig();
@@ -81,6 +83,7 @@ export class Nest {
   get built() { return this.count >= NEED; }
 
   addTwig() {
+    if (this.built) return;
     const g = this.game;
     this.count = Math.min(NEED, this.count + 1);
     try { localStorage.setItem(KEY, this.count); } catch (_) {}
@@ -132,6 +135,6 @@ export class Nest {
     }
     // dentro del nido se descansa mejor
     const p = this.game.player;
-    if (this.built && p.state === 'ground' && p.surface?.tag === 'nest') p.stamina = Math.min(100, p.stamina + 30 * dt);
+    if (this.built && p.state === 'ground' && p.surface?.tag === 'nest') p.stamina = Math.min(CONFIG.pigeon.staminaMax, p.stamina + RECARGA * dt);
   }
 }

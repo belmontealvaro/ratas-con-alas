@@ -6,8 +6,11 @@
 //  Una rejilla espacial hace que escale a miles de colisionadores.
 // =============================================================
 
+import { rayBox, rayCyl, rayRing } from './Rayos.js';
+
 const CELL = 6;
 const EPS = 0.001;
+const MAX_TROZOS = 24;   // tope de trozos por movimiento
 
 export class Physics {
   constructor() {
@@ -107,17 +110,45 @@ export class Physics {
     return { y: best, collider: bestC };
   }
 
+  // Mueve la cápsula d = (dx, dy, dz) a trozos más cortos que su radio, para que
+  // no atraviese nada por muy rápido que vaya o muy largo que sea el fotograma.
+  mover(pos, dx, dy, dz, radius, height, stepHeight, vel = null) {
+    const n = Math.min(MAX_TROZOS, Math.max(1, Math.ceil(Math.hypot(dx, dz) / (radius * 0.9))));
+    const info = { wall: false, ceiling: false, nx: 0, nz: 0, golpe: 0 };
+    const y = pos.y;   // altura de partida: decide si se cae sobre una tapa o se choca de lado
+    for (let i = 0; i < n; i++) {
+      const x = pos.x, z = pos.z;
+      const libre = !this._dentro(pos, height, stepHeight, y);
+      pos.x += dx / n; pos.y += dy / n; pos.z += dz / n;
+      this.resolve(pos, radius, height, stepHeight, vel, y, info);
+      if (!libre || !this._dentro(pos, height, stepHeight, y)) continue;
+      // En una esquina una pared puede empujar hacia otra: segunda pasada y, si no, quedarse donde estaba
+      this.resolve(pos, radius, height, stepHeight, vel, y, info);
+      if (this._dentro(pos, height, stepHeight, y)) { pos.x = x; pos.z = z; if (vel) { vel.x = 0; vel.z = 0; } }
+    }
+    return info;
+  }
+
+  // ¿El eje de la cápsula está metido en un sólido?
+  _dentro(pos, height, stepHeight, desdeY) {
+    for (const c of this._near(pos.x, pos.z)) {
+      if (!c.solid || Math.max(pos.y, desdeY) >= c.y1 - stepHeight || pos.y + height <= c.y0 + EPS) continue;
+      if (this._contains(c, pos.x, pos.z, -EPS)) return true;
+    }
+    return false;
+  }
+
   // Empuja una cápsula vertical (pos = pies) fuera de los sólidos.
-  // Muta pos. Devuelve info de choques.
-  resolve(pos, radius, height, stepHeight = 0.2, vel = null) {
-    const info = { wall: false, ceiling: false, nx: 0, nz: 0 };
+  // desdeY = altura antes de moverse: si venía de encima de una tapa, no es una pared.
+  // Muta pos. Devuelve info de choques (golpe = velocidad perdida contra la pared).
+  resolve(pos, radius, height, stepHeight = 0.2, vel = null, desdeY = pos.y, info = { wall: false, ceiling: false, nx: 0, nz: 0, golpe: 0 }) {
     for (const c of this._near(pos.x, pos.z, radius + 0.5)) {
       if (!c.solid) continue;
-      if (pos.y >= c.y1 - stepHeight) continue;        // por encima: es suelo
+      if (Math.max(pos.y, desdeY) >= c.y1 - stepHeight) continue;   // por encima: es suelo
       if (pos.y + height <= c.y0) continue;            // por debajo, sin tocar
 
       // ¿Choque con el techo (venimos de abajo)?
-      const fromBelow = pos.y < c.y0 && (pos.y + height - c.y0) < 0.2;
+      const fromBelow = pos.y < c.y0 && ((pos.y + height - c.y0) < 0.2 || desdeY + height <= c.y0 + EPS);
 
       if (c.type === 'box') {
         const cx = Math.max(c.x0, Math.min(pos.x, c.x1));
@@ -181,7 +212,7 @@ export class Physics {
     info.wall = true; info.nx = nx; info.nz = nz;
     if (vel) {
       const vn = vel.x * nx + vel.z * nz;
-      if (vn < 0) { vel.x -= vn * nx; vel.z -= vn * nz; }
+      if (vn < 0) { info.golpe = Math.max(info.golpe, -vn); vel.x -= vn * nx; vel.z -= vn * nz; }
     }
   }
 
@@ -214,60 +245,10 @@ export class Physics {
       if (!c.solid) continue;
       let t;
       if (c.type === 'box') t = rayBox(ox, oy, oz, dx, dy, dz, c.x0, c.y0, c.z0, c.x1, c.y1, c.z1);
-      else {
-        const R = c.type === 'ring' ? c.rOut : c.r;
-        t = rayCyl(ox, oy, oz, dx, dy, dz, c.x, c.z, R, c.y0, c.y1);
-      }
+      else if (c.type === 'ring') t = rayRing(ox, oy, oz, dx, dy, dz, c.x, c.z, c.rIn, c.rOut, c.y0, c.y1);
+      else t = rayCyl(ox, oy, oz, dx, dy, dz, c.x, c.z, c.r, c.y0, c.y1);
       if (t !== null && t >= 0 && t < best) { best = t; hitC = c; }
     }
     return { dist: best, collider: hitC };
   }
-}
-
-function rayBox(ox, oy, oz, dx, dy, dz, x0, y0, z0, x1, y1, z1) {
-  let tmin = -Infinity, tmax = Infinity;
-  const o = [ox, oy, oz], d = [dx, dy, dz], mn = [x0, y0, z0], mx = [x1, y1, z1];
-  for (let i = 0; i < 3; i++) {
-    if (Math.abs(d[i]) < 1e-8) {
-      if (o[i] < mn[i] || o[i] > mx[i]) return null;
-    } else {
-      let t1 = (mn[i] - o[i]) / d[i], t2 = (mx[i] - o[i]) / d[i];
-      if (t1 > t2) [t1, t2] = [t2, t1];
-      tmin = Math.max(tmin, t1); tmax = Math.min(tmax, t2);
-      if (tmin > tmax) return null;
-    }
-  }
-  if (tmax < 0) return null;
-  return tmin >= 0 ? tmin : 0;
-}
-
-function rayCyl(ox, oy, oz, dx, dy, dz, cx, cz, r, y0, y1) {
-  // Lado
-  const px = ox - cx, pz = oz - cz;
-  const a = dx * dx + dz * dz;
-  let best = null;
-  if (a > 1e-8) {
-    const b = 2 * (px * dx + pz * dz);
-    const c = px * px + pz * pz - r * r;
-    const disc = b * b - 4 * a * c;
-    if (disc >= 0) {
-      const s = Math.sqrt(disc);
-      for (const t of [(-b - s) / (2 * a), (-b + s) / (2 * a)]) {
-        if (t < 0) continue;
-        const y = oy + dy * t;
-        if (y >= y0 && y <= y1) { best = best === null ? t : Math.min(best, t); break; }
-      }
-    }
-  }
-  // Tapas
-  if (Math.abs(dy) > 1e-8) {
-    for (const yy of [y0, y1]) {
-      const t = (yy - oy) / dy;
-      if (t < 0) continue;
-      const x = px + dx * t, z = pz + dz * t;
-      if (x * x + z * z <= r * r) best = best === null ? t : Math.min(best, t);
-    }
-  }
-  if (px * px + pz * pz <= r * r && oy >= y0 && oy <= y1) return 0;
-  return best;
 }

@@ -72,6 +72,15 @@ function localToAxis(side, lx) {
   return Math.abs(c) > 0.5 ? side.pos[0] + lx * c : side.pos[2] + lx * s;
 }
 
+// Colisionador de un edificio girado: una caja sin dibujar que World mide y descarta
+function molde(ctx, parent, w, h, d, x, y, z, tag, opts) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d));
+  m.position.set(x, y, z);
+  m.visible = false;
+  m.userData.molde = true;
+  parent.add(m); ctx.solid(m, tag, opts);
+}
+
 function azotea() {
   const m = new THREE.MeshStandardMaterial({ map: roofTexture(), roughness: 0.95 });
   m.userData.superficie = 'azotea';
@@ -111,11 +120,7 @@ function makeBuilding(ctx, parent, cx, w, D, floors, [color, shutter], seed) {
   }
 
   // Un solo colisionador para todo el bloque
-  const blockProxy = new THREE.Mesh(new THREE.BoxGeometry(w, H, D));
-  blockProxy.position.set(cx, H / 2, -D / 2);
-  blockProxy.visible = false;
-  parent.add(blockProxy);
-  ctx.solid(blockProxy, 'roof');
+  molde(ctx, parent, w, H, D, cx, H / 2, -D / 2, 'roof');
 
   const balcones = new Set(), visto = !G.fachadas;      // visto: ¿se dibujan las piezas clásicas?
   const stone = mat(0xe9e1d0);
@@ -173,7 +178,9 @@ function makeBuilding(ctx, parent, cx, w, D, floors, [color, shutter], seed) {
   if (rng() < 0.6) {
     const stripe = rng() < 0.5 ? 0x9b2d2d : 0x2d5a3a;
     const awning = box(Math.min(w - 1, 5), 0.08, 1.4, mat(stripe), { x: cx - w * 0.1, y: 3.1, z: 0.7, rx: 0.25 });
-    parent.add(awning); ctx.solid(awning, 'awning');
+    parent.add(awning);
+    // la lona cae hacia la calle: tres tramos que siguen la pendiente
+    for (const i of [-1, 0, 1]) molde(ctx, parent, awning.geometry.parameters.width, 0.08, 0.45, awning.position.x, 3.1 - i * 0.115, 0.7 + i * 0.45, 'awning', { ia: i === 0 });
   }
 
   // Cosas en la azotea

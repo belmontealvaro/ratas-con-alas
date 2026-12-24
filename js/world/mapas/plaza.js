@@ -46,7 +46,7 @@ const LAYOUT = {
     { x: 6.5, z: 6.5 }, { x: -6.5, z: -6.5 },
   ],
 
-  bins: [{ x: 10.5, z: 3 }, { x: -10.5, z: -3 }, { x: 3, z: -10.5 }, { x: 23.6, z: 20.5 }],
+  bins: [{ x: 9, z: 2.6 }, { x: -9, z: -2.6 }, { x: 2.6, z: -9 }, { x: 23.6, z: 20.5 }],
 
   kiosk: { x: 14, z: -14, ry: R(-45) },
 
@@ -66,7 +66,7 @@ const LAYOUT = {
   // Carril de coches: rectángulo con esquinas redondeadas (sentido antihorario)
   carLane: { x0: -27.3, x1: 27.3, z0: -27.3, z1: 27.3, cornerR: 3.5 },
 
-  busker: { x: -9.5, z: -33.6, ry: 0 },
+  busker: { x: -9.5, z: -34.6, ry: 0 },      // pegado a la fachada: por el centro de la acera pasa gente
 
   spawn: { x: 6, z: 12 },
 };
@@ -102,6 +102,15 @@ function buildPaths() {
 
 // Distancia "cuadrada" al centro: la plaza y su calzada son cuadrados concéntricos
 const lado = (x, z) => Math.max(Math.abs(x), Math.abs(z));
+
+// Lo que niños y gato rodean: círculos. El primero es la fuente (kid.js cuenta con ello)
+const OBSTACULOS = [
+  { x: 0, z: 0, r: 4.6 }, { ...LAYOUT.statue, r: 2.2 }, { ...LAYOUT.kiosk, r: 2.1 },
+  ...LAYOUT.flowerBeds.map((f) => ({ ...f, r: f.r + 0.25 })),
+  ...LAYOUT.benches.map((b) => ({ ...b, r: 0.8 })),
+  ...LAYOUT.cafe.tables.map((m) => ({ ...m, r: 1.2 })),
+  ...[...LAYOUT.trees, ...LAYOUT.lamps, ...LAYOUT.bins].map((o) => ({ ...o, r: 0.5 })),
+];
 const cuadrado = (h) => ({ x0: -h, x1: h, z0: -h, z1: h });
 
 export const plaza = {
@@ -116,11 +125,9 @@ export const plaza = {
   esperaCruce: (x, z) => { const r = lado(x, z); return (r >= 23.5 && r <= 25.2) || (r >= 32 && r <= 34); },
 
   // Zonas de la IA
-  ninos: { nacen: { x0: -15, x1: 15, z0: 8, z1: 18 }, corren: cuadrado(20), persiguen: cuadrado(24),
-    evitan: [{ x: 0, z: 0, r: 4.6 }, { ...LAYOUT.statue, r: 2.1 }, { ...LAYOUT.kiosk, r: 2.1 }] },
-  gato: { casa: { x: -19.5, z: 9.5 }, pasea: cuadrado(22), limite: cuadrado(24.5),
-    evita: [{ x: 0, z: 0, r: 4.5 }, { x: -14, z: -14, r: 2 }, { x: 14, z: -14, r: 2 }] },
-  palomas: { nacen: [cuadrado(18)], suelo: [cuadrado(20)], limite: cuadrado(33), aproximacion: 3, sorteaTejados: false, bano: [2, 3.35] },
+  ninos: { nacen: { x0: -15, x1: 15, z0: 8, z1: 18 }, corren: cuadrado(20), persiguen: cuadrado(24), evitan: OBSTACULOS },
+  gato: { casa: { x: -19.5, z: 9.5 }, pasea: cuadrado(22), limite: cuadrado(24.5), evita: OBSTACULOS },
+  palomas: { nacen: [cuadrado(18)], suelo: [cuadrado(20)], limite: cuadrado(33), aproximacion: 3, bano: [2, 3.35] },
   fotos: (A) => [
     { name: 'la estatua', x: A.statue.x, y: A.statue.headY - 0.6, z: A.statue.z },
     { name: 'la fuente', x: 0, y: 2.2, z: 0 },

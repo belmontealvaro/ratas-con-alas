@@ -12,7 +12,7 @@ export const kid = {
   home: 'vanish',       // de noche, a casa (a dormir)
 
   spawn(mgr) {
-    for (let i = 0; i < CONFIG.humans.kids; i++) { const p = puntoEnRect(Z.nacen); mgr.add('kid').pos.set(p.x, 0, p.z); }
+    for (let i = 0; i < CONFIG.humans.kids; i++) { const p = puntoEnRect(Z.nacen), h = mgr.add('kid'); h.pos.set(p.x, 0, p.z); h.goal = null; }
   },
 
   update(h, dt) {
@@ -31,7 +31,8 @@ export const kid = {
       if (f && Math.hypot(h.goal.x - f.x, h.goal.z - f.z) < f.r + 0.2) h.goal = { x: f.x + (h.goal.x - f.x) * 1.6 + 1, z: f.z + (h.goal.z - f.z) * 1.6 + 1 };
     }
     if (h.walk(dt, h.timer > 0.8 ? 1 : 0.4)) { h.timer = Math.min(h.timer, rand(0.3, 1)); h.speed = damp(h.speed, 0, 6, dt); h.moving = false; }
-    // no meterse en la fuente, la estatua ni el quiosco
+    // ni atravesar árboles, bancos y mesas, ni meterse en la fuente, la estatua o el quiosco
+    g.world.physics.resolve(h.pos, 0.2, 1.1, 0.3);
     for (const o of Z.evitan) {
       const d = Math.hypot(h.pos.x - o.x, h.pos.z - o.z);
       if (d < o.r && d > 1e-4) { h.pos.x = o.x + (h.pos.x - o.x) * o.r / d; h.pos.z = o.z + (h.pos.z - o.z) * o.r / d; }

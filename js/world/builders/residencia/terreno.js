@@ -22,7 +22,7 @@ export function construirTerreno(ctx) {
   suelo(ctx, LAYOUT.aparcamiento, conTextura(256, 256, moteado('#a8a49d', 22), de('aparcamiento')), 2, 8);
   suelo(ctx, LAYOUT.terraza, conTextura(256, 256, losas, de('losas')), 2, 2.4);
   suelo(ctx, LAYOUT.parque, conTextura(256, 256, moteado('#8a9a5a', 23, 60), de('cesped')), 2, 9);
-  suelo(ctx, LAYOUT.juegos, conTextura(256, 256, moteado('#a59a5c', 24), de('juegos')), 3, 6);
+  suelo(ctx, LAYOUT.juegos, conTextura(256, 256, moteado('#a59a5c', 24), de('juegos')), 2.5, 6);
   const albero = conTextura(256, 256, moteado('#cfa777', 25), de('albero'));
   for (const r of [{ x0: -84, x1: 27, z0: -76.2, z1: -73.8 }, { x0: -32.4, x1: -29.6, z0: -89, z1: -57 }, { x0: -32.4, x1: 27, z0: -62.2, z1: -59.8 }]) suelo(ctx, r, albero, 3, 5);
   pista(ctx);

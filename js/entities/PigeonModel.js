@@ -85,6 +85,7 @@ export class PigeonModel extends THREE.Group {
     const neckMat = new THREE.MeshStandardMaterial({ color: V.neckA, roughness: 0.35, metalness: 0.45, emissive: V.neckB, emissiveIntensity: 0.12 });
     this.neckMesh = add(this.neck, sharedGeo.neck, neckMat, 0, 0, 0);
     this.neckMesh.scale.set(0.95, 1.15, 0.95);
+    this.addEventListener('removed', () => neckMat.dispose());   // lo único que no se comparte entre palomas
 
     this.head = new THREE.Group(); this.head.position.set(0, 0.075, 0.03); this.neck.add(this.head);
     this.headBase = this.head.position.clone();

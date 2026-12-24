@@ -9,11 +9,12 @@ import { LUZ } from './ajustes.js';
 // Uniforme global compartido por referencia entre todos los materiales:
 //  0 sol xyz, densidad de niebla · 1 niebla lejos del sol, mojado
 //  2 niebla hacia el sol, tiempo  · 3 luz rebotada bajo techo, lluvia
-export const DATOS = new Float32Array(16);
+//  4 brillo de lo que no recibe luz (mira, corazones, gotas), fuerza y deriva xz de la sombra de las nubes
+export const DATOS = new Float32Array(20);
 export const EXTENSION = 260;   // metros que cubre el mapa de alturas
 
 const PARS = /* glsl */`
-uniform vec4 cieloU[4];
+uniform vec4 cieloU[5];
 `;
 const NIEBLA = /* glsl */`
 #ifdef USE_FOG
@@ -34,6 +35,11 @@ const NIEBLA = /* glsl */`
 `;
 
 const LUCES_PARS = /* glsl */`
+float cieloAzar(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float cieloRuido(vec2 p) {
+ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+ return mix(mix(cieloAzar(i), cieloAzar(i + vec2(1, 0)), f.x), mix(cieloAzar(i + vec2(0, 1)), cieloAzar(i + vec2(1, 1)), f.x), f.y);
+}
 #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 2
  #define CIELO_ALTURAS
  vec4 cieloAlturas(vec2 xz) { return texture2D(directionalShadowMap[2], vec2(xz.x, -xz.y) / ${EXTENSION.toFixed(1)} + 0.5); }
@@ -42,6 +48,13 @@ const LUCES_PARS = /* glsl */`
   vec3 h = cieloAlturas(p.xz + n.xz * 0.9).rgb;
   float d = h.r - (p.y + 0.5 + 0.4 * max(n.y, 0.0)), v = h.g * h.g + 0.02;
   return d <= 0.0 ? 1.0 : v / (v + d * d);
+ }
+ // Sombra blanda de los cúmulos que pasan, llevada hasta cada punto en la dirección del sol
+ float sombraNubes() {
+  if (cieloU[4].y <= 0.0) return 1.0;
+  vec3 p = cameraPosition - vViewPosition * mat3(viewMatrix);
+  vec2 q = (p.xz - cieloU[0].xz * p.y / max(cieloU[0].y, 0.2) + cieloU[4].zw) / ${LUZ.nubeMetros.toFixed(1)};
+  return 1.0 - cieloU[4].y * smoothstep(0.52, 0.72, cieloRuido(q) * 0.75 + cieloRuido(q * 2.7) * 0.25);
  }
  float sombraSol() {
   vec3 c = vDirectionalShadowCoord[0].xyz;
@@ -52,11 +65,6 @@ const LUCES_PARS = /* glsl */`
   return mix(cerca, lejos, k);
  }
 #endif
-float cieloAzar(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-float cieloRuido(vec2 p) {
- vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
- return mix(mix(cieloAzar(i), cieloAzar(i + vec2(1, 0)), f.x), mix(cieloAzar(i + vec2(0, 1)), cieloAzar(i + vec2(1, 1)), f.x), f.y);
-}
 // Ondas de las gotas en los charcos: anillos que nacen en celdas al azar
 vec2 cieloOndas(vec2 p, float t) {
  vec2 s = vec2(0.0);
@@ -101,7 +109,7 @@ const DIRECCIONAL = /* glsl */`
  DirectionalLight directionalLight = directionalLights[ 0 ];
  getDirectionalLightInfo( directionalLight, directLight );
  #ifdef CIELO_ALTURAS
- if (receiveShadow) directLight.color *= sombraSol();
+ if (receiveShadow) directLight.color *= sombraSol() * sombraNubes();
  #endif
  RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
 #endif
@@ -129,14 +137,12 @@ const INDIRECTA = /* glsl */`
 }
 `;
 
-function cambia(trozo, busca, pone) {
-  const C = THREE.ShaderChunk;
-  if (!C[trozo].includes(busca)) throw new Error(`Cielo: no encuentro «${busca.slice(0, 40)}» en ${trozo}`);
-  C[trozo] = C[trozo].replace(busca, () => pone);
-}
-
 export function parchearSombreadores() {
   const C = THREE.ShaderChunk;
+  // solo la luz 0 ilumina; las otras dos llevan datos
+  const t = C.lights_fragment_begin, ini = t.indexOf('#if ( NUM_DIR_LIGHTS > 0 )'), fin = t.indexOf('#pragma unroll_loop_end', ini);
+  if (ini < 0 || fin < 0) throw new Error('Cielo: el bloque de luz direccional ha cambiado');
+  const cierre = t.indexOf('#endif', fin) + 6;
   C.fog_pars_vertex += '\n#ifdef USE_FOG\n varying vec3 vCieloPos;\n#endif\n';
   C.fog_vertex += '\n#ifdef USE_FOG\n vCieloPos = mvPosition.xyz;\n#endif\n';
   C.fog_pars_fragment += `\n#ifdef USE_FOG\n varying vec3 vCieloPos;\n#endif\n${PARS}`;
@@ -144,13 +150,12 @@ export function parchearSombreadores() {
   C.shadowmap_pars_fragment += LUCES_PARS;
   C.lights_physical_fragment = MOJAR + C.lights_physical_fragment;
   C.lights_fragment_maps += INDIRECTA;
-  // solo la luz 0 ilumina; las otras dos llevan datos
-  const t = C.lights_fragment_begin, ini = t.indexOf('#if ( NUM_DIR_LIGHTS > 0 )'), fin = t.indexOf('#pragma unroll_loop_end', ini);
-  if (ini < 0 || fin < 0) throw new Error('Cielo: el bloque de luz direccional ha cambiado');
-  const cierre = t.indexOf('#endif', fin) + 6;
   // las farolas apagadas o lejanas no gastan cálculo
   const antes = t.slice(0, ini).replaceAll('RE_Direct( directLight', 'if ( directLight.visible ) RE_Direct( directLight');
   C.lights_fragment_begin = antes + DIRECCIONAL + t.slice(cierre);
+
+  // lo que no recibe luz no debe deslumbrar cuando de noche se abre la exposición
+  for (const n of ['basic', 'points', 'sprite']) THREE.ShaderLib[n].fragmentShader = THREE.ShaderLib[n].fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight *= cieloU[4].x;\n#include <opaque_fragment>');
 
   const u = { value: DATOS };
   THREE.UniformsLib.fog.cieloU = u;    // para ShaderMaterial propios que usen la niebla

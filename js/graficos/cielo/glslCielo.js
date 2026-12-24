@@ -29,6 +29,8 @@ export const COLOR_CIELO = /* glsl */`
     vec2 dx = vec2(dFdx(u), dFdx(v)), dy = vec2(dFdy(u), dFdy(v));
     dx.x -= floor(dx.x + 0.5); dy.x -= floor(dy.x + 0.5);
     vec3 n = textureGrad(tNubes, vec2(u, v * 0.998 + 0.001), dx, dy).rgb;
+    // la capa cubierta es suave: leída borrosa no arrastra el contorno de los cúmulos que deja la compresión
+    n.b = textureGrad(tNubes, vec2(u, v * 0.998 + 0.001), dx * 8.0 + vec2(0.002, 0.0), dy * 8.0 + vec2(0.0, 0.004)).b;
     float c = max(dot(d, uSol), 0.0);
     // cúmulos: base en sombra, copas al sol y borde encendido a contraluz
     float a = n.g * 0.96;
@@ -55,7 +57,7 @@ export const CUPULA_VERT = /* glsl */`
   }`;
 
 export const CUPULA_FRAG = /* glsl */`
-  varying vec3 vDir; uniform vec4 cieloU[4];
+  varying vec3 vDir; uniform vec4 cieloU[5];
   ${COLOR_CIELO}
   float azarC(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
   float ruidoC(vec3 x) {

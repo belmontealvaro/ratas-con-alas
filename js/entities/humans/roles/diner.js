@@ -7,7 +7,7 @@ export const diner = {
   spawn(mgr) {
     for (const T of mgr.game.world.anchors.cafeTables) {
       const s = T.seats[0];
-      mgr.add('diner', { seat: { ...s, fwd: [Math.sin(s.ry), Math.cos(s.ry)] }, table: T });
+      mgr.add('diner', { seat: { ...s, fwd: [Math.sin(s.ry), Math.cos(s.ry)] }, table: T, model: T.model });
     }
   },
 

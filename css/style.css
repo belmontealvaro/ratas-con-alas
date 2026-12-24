@@ -83,13 +83,19 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 7px; margin-right: 4p
 /* ---------- Menú ---------- */
 #overlay { position: fixed; inset: 0; display: none; place-items: center; padding: 16px; background: radial-gradient(ellipse at center, rgba(28,35,43,.35), rgba(28,35,43,.8)); z-index: 10; overflow: auto; }
 #overlay.show { display: grid; }
-.panel { width: min(900px, 100%); margin: auto; background: var(--cream); color: var(--ink); border-radius: 22px; padding: clamp(20px, 3.5vw, 38px); box-shadow: 0 24px 80px rgba(0,0,0,.45); position: relative; overflow: hidden; }
+.panel { width: min(900px, 100%); margin: auto; background: var(--cream); color: var(--ink); border-radius: 22px; padding: clamp(20px, 3.5vw, 38px); box-shadow: 0 24px 80px rgba(0,0,0,.45); position: relative; overflow: clip; }
 .panel::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 10px; background: linear-gradient(90deg, var(--green), var(--mag)); }
 .kicker { margin: 0; font-weight: 800; color: var(--mag); font-size: 14px; }
 .panel h1 { margin: 2px 0 8px; font: clamp(38px, 6vw, 56px)/1.02 'Lilita One', sans-serif; color: var(--slate); text-wrap: balance; }
 .lede { margin: 0 0 8px; max-width: 62ch; font-size: 16px; color: #3d4652; }
 .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; }
 .panel h2 { margin: 10px 0 6px; font: 18px 'Lilita One', sans-serif; color: var(--slate); }
+#maps, #graficos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+#graficos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.mapbtn { all: unset; cursor: pointer; box-sizing: border-box; text-align: center; padding: 9px 6px; border-radius: 12px; border: 2px solid transparent; background: #ebe3d2; font-weight: 800; font-size: 15px; transition: .15s; }
+.mapbtn:hover { background: #e3d9c4; } .mapbtn:focus-visible { outline: 3px solid var(--mag); }
+.mapbtn small { display: block; font-size: .72em; opacity: .75; }
+.mapbtn.on { border-color: var(--slate); background: #fff; }
 #variants { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .swatch { all: unset; cursor: pointer; display: grid; justify-items: center; gap: 2px; padding: 6px 4px; border-radius: 12px; border: 2px solid transparent; background: #ebe3d2; transition: .15s; }
 .swatch:hover { background: #e3d9c4; } .swatch:focus-visible { outline: 3px solid var(--mag); }
@@ -118,3 +124,6 @@ kbd { display: inline-block; min-width: 22px; padding: 1px 7px; margin-right: 4p
   #missions { width: 220px; } .stats { width: 190px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* El botón de jugar queda a la vista aunque el menú no quepa en la pantalla */
+#play { position: sticky; bottom: 12px; z-index: 2; }

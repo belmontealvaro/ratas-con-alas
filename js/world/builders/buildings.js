@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../../config.js';
 import { mat, box, mesh } from '../../core/utils.js';
+import { G } from '../../graficos/registro.js';
 import { facadeTexture, groundFloorTexture, roofTexture } from '../textures.js';
 
 let ROOF = null;   // material de azotea compartido
@@ -71,10 +72,17 @@ function localToAxis(side, lx) {
   return Math.abs(c) > 0.5 ? side.pos[0] + lx * c : side.pos[2] + lx * s;
 }
 
+function azotea() {
+  const m = new THREE.MeshStandardMaterial({ map: roofTexture(), roughness: 0.95 });
+  m.userData.superficie = 'azotea';
+  return m;
+}
+
 function makeBuilding(ctx, parent, cx, w, D, floors, [color, shutter], seed) {
   const H = GROUND_H + floors * FLOOR_H;
   const cols = Math.max(2, Math.round(w / 2.6));
-  const plain = mat(new THREE.Color(color).getHex());
+  const plain = G.fachadas ? G.fachadas.estuco(color) : mat(new THREE.Color(color).getHex());
+  if (!G.fachadas) {      // en realista la fachada se levanta al final, con sus balcones
 
   // Planta baja con tienda
   const gTex = groundFloorTexture(color, seed * 13);
@@ -96,10 +104,11 @@ function makeBuilding(ctx, parent, cx, w, D, floors, [color, shutter], seed) {
     emissive: 0xffffff, emissiveMap: fTex.emissive, emissiveIntensity: 0,
   });
   (ctx.anchors.windowMats ||= []).push(front);
-  ROOF ||= new THREE.MeshStandardMaterial({ map: roofTexture(), roughness: 0.95 });
+  ROOF ||= azotea();
   const fMats = [plain, plain, ROOF, plain, front, plain];
   const upper = mesh(new THREE.BoxGeometry(w, H - GROUND_H, D), fMats, { x: cx, y: GROUND_H + (H - GROUND_H) / 2, z: -D / 2 });
   parent.add(upper);
+  }
 
   // Un solo colisionador para todo el bloque
   const blockProxy = new THREE.Mesh(new THREE.BoxGeometry(w, H, D));
@@ -108,16 +117,17 @@ function makeBuilding(ctx, parent, cx, w, D, floors, [color, shutter], seed) {
   parent.add(blockProxy);
   ctx.solid(blockProxy, 'roof');
 
+  const balcones = new Set(), visto = !G.fachadas;      // visto: ¿se dibujan las piezas clásicas?
   const stone = mat(0xe9e1d0);
   const dark = mat(0x3a3a3a, { metalness: 0.4, roughness: 0.6 });
 
   // Imposta sobre la planta baja (repisa)
   const ledge = box(w, 0.22, 0.45, stone, { x: cx, y: GROUND_H + 0.11, z: 0.22 });
-  parent.add(ledge); ctx.solid(ledge, 'ledge');
+  ledge.visible = visto; parent.add(ledge); ctx.solid(ledge, 'ledge');
 
   // Cornisa en lo alto
   const cornice = box(w + 0.1, 0.35, 0.7, stone, { x: cx, y: H + 0.17, z: 0.25 });
-  parent.add(cornice); ctx.solid(cornice, 'cornice');
+  cornice.visible = visto; parent.add(cornice); ctx.solid(cornice, 'cornice');
 
   // Pretil de la azotea (delante y lados)
   const parH = 1.1, parT = 0.25;
@@ -136,20 +146,27 @@ function makeBuilding(ctx, parent, cx, w, D, floors, [color, shutter], seed) {
       const bx = cx - w / 2 + (c + 0.5) * (w / cols);
       const by = GROUND_H + f * FLOOR_H;
       const slab = box(1.4, 0.12, 0.75, stone, { x: bx, y: by + 0.06, z: 0.375 });
-      parent.add(slab); ctx.solid(slab, 'balcony');
+      balcones.add(`${f},${c}`);
+      slab.visible = visto; parent.add(slab); ctx.solid(slab, 'balcony');
       const rail = box(1.4, 0.05, 0.05, dark, { x: bx, y: by + 0.95, z: 0.72 });
-      parent.add(rail); ctx.solid(rail, 'railing');
-      for (let k = 0; k <= 6; k++) {
+      rail.visible = visto; parent.add(rail); ctx.solid(rail, 'railing');
+      if (visto) for (let k = 0; k <= 6; k++) {
         parent.add(box(0.025, 0.85, 0.025, dark, { x: bx - 0.68 + k * (1.36 / 6), y: by + 0.52, z: 0.72 }, undefined));
       }
       // maceta a veces
-      if (rng() < 0.5) {
+      if (rng() < 0.5 && visto) {
         const pot = box(0.3, 0.25, 0.25, mat(0xa0522d), { x: bx + 0.4, y: by + 0.25, z: 0.45 });
         parent.add(pot);
         const plant = mesh(new THREE.IcosahedronGeometry(0.22, 0), mat(0x4f8a3a), { x: bx + 0.4, y: by + 0.5, z: 0.45 });
         parent.add(plant);
       }
     }
+  }
+
+  if (G.fachadas) {
+    G.fachadas.edificioPlaza(ctx, parent, { cx, w, D, H, floors, cols, color, shutter, seed, balcones });
+    const techo = new THREE.PlaneGeometry(w, D);
+    parent.add(mesh(techo, ROOF ||= azotea(), { x: cx, y: H, z: -D / 2, rx: -Math.PI / 2 }));
   }
 
   // Toldo de la tienda

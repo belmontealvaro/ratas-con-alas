@@ -10,7 +10,7 @@ export function buildGround(ctx) {
   // Asfalto: todo el suelo base
   const asphalt = new THREE.Mesh(
     new THREE.PlaneGeometry(260, 260),
-    new THREE.MeshStandardMaterial({ map: asphaltTexture(), roughness: 0.95 }),
+    new THREE.MeshStandardMaterial({ map: asphaltTexture(), roughness: 0.95, userData: { superficie: 'asfalto' } }),
   );
   asphalt.rotation.x = -Math.PI / 2;
   asphalt.receiveShadow = true;
@@ -21,7 +21,7 @@ export function buildGround(ctx) {
   cob.repeat.set(34, 34);
   const plaza = new THREE.Mesh(
     new THREE.PlaneGeometry(P * 2, P * 2),
-    new THREE.MeshStandardMaterial({ map: cob, roughness: 0.82, bumpMap: cob, bumpScale: 3 }),
+    new THREE.MeshStandardMaterial({ map: cob, roughness: 0.82, bumpMap: cob, bumpScale: 3, userData: { superficie: 'adoquin' } }),
   );
   plaza.rotation.x = -Math.PI / 2;
   plaza.position.y = 0.012;
@@ -29,7 +29,7 @@ export function buildGround(ctx) {
   ctx.add(plaza);
 
   // Bordillo de la plaza (visual, muy bajo: se pasa andando)
-  const curbMat = mat(0xb8b2a6);
+  const curbMat = mat(0xb8b2a6, { superficie: 'bordillo' });
   for (const s of [-1, 1]) {
     ctx.add(box(P * 2 + 0.3, 0.1, 0.3, curbMat, { x: 0, y: 0.05, z: s * (P + 0.15) }));
     ctx.add(box(0.3, 0.1, P * 2 + 0.3, curbMat, { x: s * (P + 0.15), y: 0.05, z: 0 }));
@@ -37,7 +37,7 @@ export function buildGround(ctx) {
 
   // Acera exterior (baldosas) — anillo entre RO y SO
   const tile = tileTexture();
-  const swMat = new THREE.MeshStandardMaterial({ map: tile, roughness: 0.9 });
+  const swMat = new THREE.MeshStandardMaterial({ map: tile, roughness: 0.9, userData: { superficie: 'acera' } });
   const w = SO - RO;
   const mk = (cx, cz, sx, sz) => {
     const m = box(sx, 0.12, sz, swMat.clone(), { x: cx, y: 0.06, z: cz });
@@ -51,7 +51,7 @@ export function buildGround(ctx) {
   mk(-(RO + w / 2), 0, w, RO * 2); mk(RO + w / 2, 0, w, RO * 2);
 
   // Pasos de cebra
-  const white = mat(0xeeeeea, { roughness: 0.7 });
+  const white = mat(0xeeeeea, { roughness: 0.7, superficie: 'pintura' });
   for (const c of LAYOUT.crossings) {
     for (let i = -3; i <= 3; i++) {
       const stripe = new THREE.Mesh(new THREE.PlaneGeometry(0.55, RO - P - 0.6), white);
@@ -64,7 +64,7 @@ export function buildGround(ctx) {
   }
 
   // Línea discontinua del carril
-  const dash = mat(0xd9c36a, { roughness: 0.7 });
+  const dash = mat(0xd9c36a, { roughness: 0.7, superficie: 'pintura' });
   const lane = (P + RO) / 2;
   for (let s = -lane + 2; s < lane - 2; s += 3) {
     for (const [x, z, rot] of [[s, lane, 0], [s, -lane, 0], [lane, s, 1], [-lane, s, 1]]) {

@@ -7,6 +7,8 @@
 //  reward: puntos
 // =============================================================
 import * as THREE from 'three';
+import { MAPA } from '../world/layout.js';
+import { misionesResidencia } from './misiones-residencia.js';
 
 const mine = (e) => e.owner === 'player' || e.by === 'player';
 const LANDS = (...tags) => (e) => tags.includes(e.tag);
@@ -15,7 +17,7 @@ const A = (k) => (g) => g.world.anchors[k];
 const INTER = (id) => (g) => { const i = g.world.interactables.find((x) => x.id === id); return i && i.pos; };
 const ROLE = (r) => (g) => { const h = g.humans.list.find((x) => x.role === r && !x.away); return h && { x: h.pos.x, y: h.pos.y + 2, z: h.pos.z }; };
 
-export const MISSIONS = [
+const PLAZA = [
   { id: 'eat', title: 'Primer bocado', desc: 'Come 5 migas o pipas (E)', where: (g) => g.items.nearest(g.player.pos, 40, (i) => ['crumb', 'seeds'].includes(i.type) && i.grounded)?.pos, event: 'eat', filter: (e) => mine(e) && ['crumb', 'seeds'].includes(e.type), goal: 5, reward: 20 },
   { id: 'fly', title: 'Alas al viento', desc: 'Despega (Espacio) y aterriza en un banco', where: (g) => { const p = g.player.pos; let b = null, bd = 1e9; for (const x of g.world.anchors.benches) { const d = Math.hypot(x.x - p.x, x.z - p.z); if (d < bd) { bd = d; b = x.seat; } } return b; }, event: 'land', filter: LANDS('bench', 'bench-back'), goal: 1, reward: 15 },
   { id: 'poopGround', title: 'Marcar territorio', desc: 'Haz caca (F o clic) en la plaza', event: 'splat', filter: (e) => mine(e), goal: 3, reward: 10 },
@@ -38,7 +40,7 @@ export const MISSIONS = [
   { id: 'bomb', title: 'Bombardeo', desc: 'Acierta a 5 peatones', event: 'splat', filter: (e) => mine(e) && (e.kind === 'human' || e.kind === 'kid'), goal: 5, reward: 80 },
   { id: 'feast', title: 'Atracón', desc: 'Cómete un cruasán, un churro y una patata', event: 'eat', filter: (e) => mine(e) && ['croissant', 'churro', 'fry'].includes(e.type), goal: 3, reward: 40 },
   { id: 'deliver', title: 'Paloma mensajera', desc: 'Coge un periódico del quiosco y suéltalo junto a quien lee en un banco', where: (g) => (g.player.carried?.type === 'newspaper' ? ROLE('reader')(g) : INTER('kiosk')(g)), event: 'deliver', goal: 1, reward: 70 },
-  { id: 'photobomb', title: 'Photobomb', desc: 'Sal en la foto de un turista (ponte entre su cámara y lo que fotografía)', where: (g) => { const t = g.humans.list.find((h) => h.role === 'tourist' && !h.away); return t && { x: t.pos.x, y: t.pos.y + 2, z: t.pos.z }; }, event: 'photobomb', goal: 1, reward: 50 },
+  { id: 'photobomb', title: 'Photobomb', desc: 'Sal en la foto de un turista (ponte entre su cámara y lo que fotografía)', where: (g) => { const ts = g.humans.list.filter((h) => h.role === 'tourist' && !h.away), t = ts.find((h) => h.photo) || ts[0]; return t && { x: t.pos.x, y: t.pos.y + 2, z: t.pos.z }; }, event: 'photobomb', goal: 1, reward: 50 },
   { id: 'feeder', title: 'Pide con arte', desc: 'Arrulla (Q) junto a la señora de las migas', event: 'coo', filter: (e, g) => e.by === 'player' && g.humans.list.some((h) => h.role === 'feeder' && !h.away && h.pos.distanceTo(e.pos) < 4.5), goal: 1, reward: 20 },
   { id: 'balloon', title: 'Pinchaglobos', desc: 'Vuela contra el globo de un niño', where: (g) => { const k = g.humans.list.find((h) => h.isKid && h.balloon?.visible && !h.away); return k && k.balloonBall.getWorldPosition(new THREE.Vector3()); }, event: 'balloon', goal: 1, reward: 35 },
   { id: 'tip', title: 'Mecenas', desc: 'Pesca una moneda en la fuente y déjala en el sombrero del músico', where: (g) => (g.player.carried?.type === 'coin' ? g.humans.hatPos : { x: 2, y: 0.5, z: 0 }), event: 'tip', goal: 1, reward: 60 },
@@ -50,3 +52,5 @@ export const MISSIONS = [
   { id: 'umbrella', title: 'Paraguas inútil', desc: 'Caga en un paraguas abierto', event: 'splat', filter: (e) => mine(e) && e.kind === 'umbrella', goal: 1, reward: 30 },
   { id: 'night', title: 'Ave nocturna', desc: 'Vuela de noche por encima de 15 m', check: (g) => g.day?.isNight && g.player.flying && g.player.pos.y > 15, goal: 1, reward: 50 },
 ];
+
+export const MISSIONS = MAPA.id === 'residencia' ? misionesResidencia(PLAZA) : PLAZA;

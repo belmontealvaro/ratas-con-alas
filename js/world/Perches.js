@@ -7,6 +7,7 @@ const GOOD_TAGS = new Set([
   'church-roof', 'church-ledge', 'bell-tower', 'bell-tower-top', 'lamp', 'statue-head', 'statue-hand',
   'statue-pedestal', 'tree-top', 'tree-branch', 'kiosk-roof', 'wire', 'pole-top', 'umbrella', 'awning',
   'fountain-top', 'fountain-bowl', 'fountain-rim', 'bench-back',
+  'pergola', 'solar-panel', 'sign', 'mural-top',
 ]);
 
 export class Perches {

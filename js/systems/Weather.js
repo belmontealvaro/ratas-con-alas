@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { damp, rand, chance } from '../core/utils.js';
+import { G } from '../graficos/registro.js';
 
 const W = CONFIG.weather;
 const N = 4000;
@@ -58,6 +59,7 @@ export class Weather {
     this.cloud = damp(this.cloud, this.target.cloud, 0.4, dt);
     this.rain = damp(this.rain, this.target.rain * Math.min(1, this.cloud * 1.2), 0.5, dt);
 
+    if (G.cielo) return;   // la lluvia realista la dibuja js/graficos/cielo
     // Gotas
     const vis = this.rain > 0.02;
     this.lines.visible = vis;

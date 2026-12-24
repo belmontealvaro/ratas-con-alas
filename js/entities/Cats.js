@@ -6,9 +6,13 @@
 // =============================================================
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
+import { MAPA } from '../world/layout.js';
+import { enRect, puntoEnRect } from '../world/mapas/caminos.js';
+import { G } from '../graficos/registro.js';
 import { mat, box, mesh, rand, pick, damp, dampAngle, clamp, chance } from '../core/utils.js';
 
 const C = CONFIG.cats;
+const Z = MAPA.gato;
 
 class Cat {
   constructor(mgr, i) {
@@ -18,7 +22,7 @@ class Cat {
     this.model = this._build();
     this.game.scene.add(this.model);
     this.pos = this.model.position;
-    this.home = { x: -19.5, z: 9.5 };            // junto a la terraza (hay comida)
+    this.home = Z.casa;            // junto a la terraza (hay comida)
     this.pos.set(this.home.x, 0, this.home.z);
     this.yaw = 0;
     this.state = 'idle';
@@ -37,6 +41,11 @@ class Cat {
   }
 
   _build() {
+    if (G.paloma?.crearGato) {                // gato realista: mismas piezas móviles
+      const { grupo, ...piezas } = G.paloma.crearGato(this.color);
+      Object.assign(this, piezas);
+      return grupo;
+    }
     const g = new THREE.Group();
     const fur = mat(this.color), dark = mat(0x1a1a1a), pink = mat(0xe89aa0), eye = mat(0x9bd35a, { emissive: 0x2a4a10 });
     this.rig = new THREE.Group(); g.add(this.rig);
@@ -71,8 +80,10 @@ class Cat {
     this.state = 'flee';
     this.timer = 25;
     this.prey = null;
-    const a = Math.atan2(this.pos.z, this.pos.x);
-    this.goal = { x: Math.cos(a) * 24.5, z: Math.sin(a) * 24.5 };
+    // al borde de su zona, alejándose del centro
+    const L = Z.limite, cx = (L.x0 + L.x1) / 2, cz = (L.z0 + L.z1) / 2, R = Math.max(L.x1 - L.x0, L.z1 - L.z0) / 2;
+    const a = Math.atan2(this.pos.z - cz, this.pos.x - cx);
+    this.goal = { x: clamp(cx + Math.cos(a) * R, L.x0, L.x1), z: clamp(cz + Math.sin(a) * R, L.z0, L.z1) };
     this.game.audio?.hiss?.(this.pos);
     this.game.bubbles?.say(this, '¡FFFSSST!', 1.5);
     this.game.events.emit('cat-scared', {});
@@ -87,7 +98,7 @@ class Cat {
     if (g.started && p.state === 'ground' && p.pos.y < 0.3) cands.push(p);
     let best = null, bd = C.sight;
     for (const c of cands) {
-      if (Math.abs(c.pos.x) > 24 || Math.abs(c.pos.z) > 24) continue;
+      if (!enRect(Z.limite, c.pos.x, c.pos.z, -0.5)) continue;
       const d = Math.hypot(c.pos.x - this.pos.x, c.pos.z - this.pos.z);
       const w = c === p ? d * 0.8 : d;  // le gusta más el jugador :)
       if (w < bd) { bd = w; best = c; }
@@ -115,7 +126,7 @@ class Cat {
         if (this.timer <= 0) {
           this.prey = this._pickPrey();
           if (this.prey && chance(g.day?.isNight ? 0.9 : 0.6)) { this.state = 'stalk'; this.timer = 14; this.warned = false; }
-          else { this.state = 'walk'; this.goal = { x: rand(-22, 22), z: rand(-22, 22) }; this.timer = 10; }
+          else { this.state = 'walk'; this.goal = puntoEnRect(Z.pasea); this.timer = 10; }
         }
         break;
       }
@@ -177,11 +188,11 @@ class Cat {
     this.pos.addScaledVector(this.vel, dt);
     if (this.state !== 'pounce') this.pos.y = 0;
     // fuera de la fuente, estatua y quiosco
-    for (const [ox, oz, r] of [[0, 0, 4.5], [-14, -14, 2], [14, -14, 2]]) {
+    for (const { x: ox, z: oz, r } of Z.evita) {
       const d = Math.hypot(this.pos.x - ox, this.pos.z - oz);
       if (d < r) { this.pos.x = ox + (this.pos.x - ox) * r / d; this.pos.z = oz + (this.pos.z - oz) * r / d; }
     }
-    this.pos.x = clamp(this.pos.x, -24.5, 24.5); this.pos.z = clamp(this.pos.z, -24.5, 24.5);
+    this.pos.x = clamp(this.pos.x, Z.limite.x0, Z.limite.x1); this.pos.z = clamp(this.pos.z, Z.limite.z0, Z.limite.z1);
 
     // animación
     const sp = Math.hypot(this.vel.x, this.vel.z);

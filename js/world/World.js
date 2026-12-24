@@ -23,8 +23,14 @@ import { buildProps } from './builders/props.js';
 import { buildStatue } from './builders/statue.js';
 import { buildCafe } from './builders/cafe.js';
 import { buildCity } from './builders/city.js';
+import { MAPA } from './layout.js';
+import { G } from '../graficos/registro.js';
+import { BUILDERS_RESIDENCIA } from './builders/residencia/index.js';
 
-const BUILDERS = [buildGround, buildBuildings, buildChurch, buildFountain, buildStatue, buildProps, buildCafe, buildCity];
+const BUILDERS = {
+  plaza: [buildGround, buildBuildings, buildChurch, buildFountain, buildStatue, buildProps, buildCafe, buildCity],
+  residencia: BUILDERS_RESIDENCIA,
+};
 
 export class World {
   constructor(game) {
@@ -41,7 +47,7 @@ export class World {
 
   build() {
     const ctx = this._ctx();
-    for (const b of BUILDERS) {
+    for (const b of BUILDERS[MAPA.id]) {
       try { b(ctx); } catch (e) { console.error(`[World] Falló el builder ${b.name}:`, e); }
     }
     this.root.updateMatrixWorld(true);
@@ -55,6 +61,8 @@ export class World {
       );
     }
     this._pendingSolids = [];
+    G.fachadas?.terminar(this);     // junta en pocas mallas los muros y ventanas con relieve
+    G.superficies?.aplicar(this);   // antes de fusionar: cambia los materiales en su sitio
     this._mergeStatic();
     this.game.scene.add(this.root);
   }

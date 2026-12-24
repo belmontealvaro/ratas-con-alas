@@ -161,6 +161,7 @@ export class AudioSystem {
     this._tone({ type: 'sawtooth', f0: b * 1.3, f1: b, dur: 0.3, vol: 0.12, filter: 1400 });
     this._tone({ type: 'sawtooth', f0: b * 1.5, f1: b * 0.9, dur: 0.35, vol: 0.1, filter: 1400, delay: 0.32 });
   }
+  timbre(pos) { this._tone({ f0: 784, dur: 0.5, vol: 0.3, pos }); this._tone({ f0: 622, dur: 0.8, vol: 0.3, pos, delay: 0.4 }); }
   bell() {
     if (!this.ctx) return;
     const pos = this.game.world.anchors.belfry;

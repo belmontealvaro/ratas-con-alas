@@ -2,7 +2,10 @@
 // Los tipos se definen en config.js (ITEM_TYPES); su aspecto aquí (MESHES).
 import * as THREE from 'three';
 import { ITEM_TYPES } from '../config.js';
-import { rand } from '../core/utils.js';
+import { rand, pick } from '../core/utils.js';
+import { MAPA } from '../world/layout.js';
+import { G } from '../graficos/registro.js';
+import { puntoEnRect } from '../world/mapas/caminos.js';
 
 const MAX_ITEMS = 140;
 
@@ -67,11 +70,9 @@ export class Items {
 
   init() {
     // Basurilla inicial por la plaza
-    for (let i = 0; i < 25; i++) this.spawn('crumb', { x: rand(-20, 20), y: 0.5, z: rand(-20, 20) });
-    for (let i = 0; i < 6; i++) this.spawn('butt', { x: rand(-22, 22), y: 0.5, z: rand(-22, 22) });
-    for (let i = 0; i < 4; i++) this.spawn('paper', { x: rand(-22, 22), y: 0.5, z: rand(-22, 22) });
-    this.spawn('fry', { x: 11, y: 0.5, z: 3.6 });
-    this.spawn('churro', { x: 14.5, y: 0.5, z: -12 });
+    const O = MAPA.objetos;
+    for (const [tipo, n] of O.sueltos) for (let i = 0; i < n; i++) { const p = puntoEnRect(pick(O.zonas)); this.spawn(tipo, { x: p.x, y: 0.5, z: p.z }); }
+    for (const [tipo, x, z] of O.fijos) this.spawn(tipo, { x, y: 0.5, z });
   }
 
   spawn(type, p, toss = false, vel = null) {
@@ -81,7 +82,7 @@ export class Items {
       const old = this.list.find((i) => !i.carriedBy && !i.keep);
       if (old) this.remove(old);
     }
-    const mesh = (MESHES[type] || MESHES.crumb)(def);
+    const mesh = G.vehiculos ? G.vehiculos.iniciar(this.game).objeto(type) : (MESHES[type] || MESHES.crumb)(def);
     mesh.castShadow = true;
     mesh.traverse((o) => { o.castShadow = true; });
     mesh.rotation.y = Math.random() * Math.PI * 2;
@@ -101,6 +102,7 @@ export class Items {
     const i = this.list.indexOf(item);
     if (i >= 0) this.list.splice(i, 1);
     item.mesh.removeFromParent();
+    item.mesh.userData.soltar?.();
     item.removed = true;
   }
 

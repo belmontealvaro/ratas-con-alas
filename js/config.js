@@ -84,6 +84,8 @@ export const CONFIG = {
     kidRunSpeed: 3.2,
     angryTime: 3.2,
     feederThrowEvery: [3, 6],
+    // Turistas: van de monumento en monumento y en cada uno tiran una ráfaga
+    fotos: { rafaga: 3, preparar: 1.4, entreFotos: 1.7, guardar: 0.8, alcance: 14, minimo: 3, descanso: [9, 16], destello: 0.16 },
   },
 
   cats: {

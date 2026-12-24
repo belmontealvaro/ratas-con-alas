@@ -11,6 +11,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { damp } from '../core/utils.js';
+import { G } from '../graficos/registro.js';
 
 // Viñeta + gradación de color (trabaja en espacio lineal, antes del tone mapping)
 const GradeShader = {
@@ -37,6 +38,7 @@ const GradeShader = {
 
 export class PostFX {
   constructor(game) {
+    if (G.cielo) return G.cielo.crearPost(game);   // misma interfaz, acabado realista
     this.game = game;
     this.enabled = game.settings.postfx !== false;
     const r = game.renderer;

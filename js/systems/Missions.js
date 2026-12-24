@@ -1,8 +1,9 @@
 // Gestor de misiones: escucha eventos, cuenta progreso y guarda lo logrado.
 import { MISSIONS } from '../data/missions.js';
+import { MAPA } from '../world/layout.js';
 
 const ACTIVE = 3;
-const KEY = 'palomas.progress';
+const KEY = 'palomas.progress' + MAPA.guardado;
 
 export class Missions {
   constructor(game) {

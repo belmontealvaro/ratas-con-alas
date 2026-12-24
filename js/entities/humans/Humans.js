@@ -4,6 +4,7 @@
 // =============================================================
 import { Human } from './Human.js';
 import { ROLES } from './roles/index.js';
+import { MAPA } from '../../world/layout.js';
 
 export class Humans {
   constructor(game) {
@@ -11,8 +12,8 @@ export class Humans {
     game.platforms = game.platforms || [];
     this.list = [];
     this._updaters = [];
-    for (const [name, R] of Object.entries(ROLES)) {
-      try { R.spawn(this); } catch (e) { console.error(`[Humans] No se pudo crear el rol '${name}':`, e); }
+    for (const name of MAPA.roles) {
+      try { ROLES[name].spawn(this); } catch (e) { console.error(`[Humans] No se pudo crear el rol '${name}':`, e); }
     }
   }
 

@@ -9,7 +9,9 @@
 //         leavesInRain?   se va cuando llueve
 //         umbrella?       abre paraguas si llueve
 //         balloon?        lleva globo
-//    2. añádelo aquí abajo.
+//         frases?         { pooped, head } propias al ensuciarlo o posarse en él
+//         onPooped(h)?    aviso cuando le cae una caca
+//    2. añádelo aquí abajo y en la lista `roles` de los mapas donde salga.
 // =============================================================
 import { walker } from './walker.js';
 import { kid } from './kid.js';
@@ -18,5 +20,6 @@ import { reader } from './reader.js';
 import { diner } from './diner.js';
 import { tourist } from './tourist.js';
 import { busker } from './busker.js';
+import { director } from './director.js';
 
-export const ROLES = { walker, kid, feeder, reader, diner, tourist, busker };
+export const ROLES = { walker, kid, feeder, reader, diner, tourist, busker, director };

@@ -6,12 +6,17 @@
 // =============================================================
 import * as THREE from 'three';
 import { CONFIG, ITEM_TYPES } from '../config.js';
-import { PigeonModel, PIGEON_VARIANTS } from './PigeonModel.js';
+import { PIGEON_VARIANTS } from './PigeonModel.js';
+import { crearPaloma } from './modelos.js';
 import { Perches } from '../world/Perches.js';
+import { MAPA } from '../world/layout.js';
+import { enRect, puntoEnRect } from '../world/mapas/caminos.js';
 import { rand, pick, damp, dampAngle, chance, clamp } from '../core/utils.js';
 
 const NP = CONFIG.npcPigeons;
 const PP = CONFIG.pigeon;
+const Z = MAPA.palomas;
+const puntoSuelo = () => ({ ...puntoEnRect(pick(Z.suelo)), y: 0, tag: 'ground' });
 const VARIANTS = Object.keys(PIGEON_VARIANTS);
 
 class NpcPigeon {
@@ -19,10 +24,12 @@ class NpcPigeon {
     this.mgr = mgr;
     this.game = mgr.game;
     const variant = i === 0 ? 'white' : pick(VARIANTS);
-    this.model = new PigeonModel(variant, rand(0.92, 1.06));
+    this.model = crearPaloma(variant, rand(0.92, 1.06));
     this.game.scene.add(this.model);
-    this.pos = new THREE.Vector3(rand(-18, 18), 0, rand(-18, 18));
-    if (Math.hypot(this.pos.x, this.pos.z) < 5) this.pos.x += 8;
+    const n = puntoEnRect(pick(Z.nacen)), f = this.game.world.anchors.fountain;
+    this.pos = new THREE.Vector3(n.x, 0, n.z);
+    const r = f.rOut + 0.8;
+    if (Math.hypot(n.x - f.x, n.z - f.z) < r) this.pos.x += r * (Z.sorteaTejados ? 1 : 1.6);
     this.vel = new THREE.Vector3();
     this.yaw = rand(0, Math.PI * 2);
     this.state = 'wander';
@@ -72,14 +79,24 @@ class NpcPigeon {
 
   flyTo(goal) {
     const start = this.pos.clone();
-    const cruise = Math.max(start.y, goal.y) + rand(1.5, 4);
+    let cruise = Math.max(start.y, goal.y) + rand(1.5, 4);
+    let obstaculo = false;
+    if (Z.sorteaTejados) {
+      // hay edificios por medio: subir por encima del más alto del trayecto
+      const phys = this.game.world.physics, n = Math.ceil(Math.hypot(goal.x - start.x, goal.z - start.z) / 1.5);
+      for (let i = 1; i < n; i++) {
+        const top = phys.groundAt(start.x + (goal.x - start.x) * i / n, start.z + (goal.z - start.z) * i / n).y;
+        if (top > 2) obstaculo = true;
+        cruise = Math.max(cruise, top + 1.2);
+      }
+    }
     // aproximación desde el lado de la plaza
     const out = new THREE.Vector3(-goal.x, 0, -goal.z);
     if (out.lengthSq() < 0.01) out.set(1, 0, 0);
     out.normalize();
-    const approach = new THREE.Vector3(goal.x + out.x * 3, goal.y + 1.2, goal.z + out.z * 3);
+    const approach = new THREE.Vector3(goal.x + out.x * Z.aproximacion, goal.y + 1.2, goal.z + out.z * Z.aproximacion);
     this.flight = { pts: [new THREE.Vector3(start.x, cruise, start.z), new THREE.Vector3(approach.x, Math.max(cruise, approach.y), approach.z), approach, new THREE.Vector3(goal.x, goal.y, goal.z)], i: 0 };
-    if (goal.y < 1 && start.y < 1) this.flight.pts.splice(1, 2); // vuelo bajo y directo
+    if (goal.y < 1 && start.y < 1 && !obstaculo) this.flight.pts.splice(1, 2); // vuelo bajo y directo
     this.goal = goal;
     this.state = 'fly';
     this.vel.y = 3;
@@ -190,7 +207,7 @@ class NpcPigeon {
         return;
       } else if (r < 0.91) {
         // a darse un baño en la fuente
-        const f = this.game.world.anchors.fountain, a = rand(0, Math.PI * 2), rr = rand(2, f.rIn - 0.4);
+        const f = this.game.world.anchors.fountain, a = rand(0, Math.PI * 2), rr = rand(...Z.bano);
         this.flyTo({ x: f.x + Math.cos(a) * rr, y: 0.18, z: f.z + Math.sin(a) * rr, tag: 'bath' });
         return;
       } else if (r < 0.95) {
@@ -209,12 +226,11 @@ class NpcPigeon {
     } else { this.vel.x = damp(this.vel.x, 0, 8, dt); this.vel.z = damp(this.vel.z, 0, 8, dt); }
     // si está en la fuente, al rato sale volando
     if (this.surfaceTag === 'fountain-water' && chance(dt * 0.12)) {
-      this.flyTo({ x: rand(-12, 12), y: 0, z: rand(-12, 12), tag: 'ground' });
+      this.flyTo(puntoSuelo());
       return;
     }
     // para que no se vayan de la plaza
-    const lim = 33;
-    if (Math.abs(this.pos.x) > lim || Math.abs(this.pos.z) > lim) this.goal = { x: rand(-15, 15), z: rand(-15, 15) };
+    if (!enRect(Z.limite, this.pos.x, this.pos.z)) this.flyTo(puntoSuelo());
   }
 
   _food(dt) {
@@ -270,7 +286,7 @@ class NpcPigeon {
     }
     if (this.timer <= 0) {
       if (this._lookForFood()) return;
-      if (chance(0.5)) this.flyTo({ x: rand(-20, 20), y: 0, z: rand(-20, 20), tag: 'ground' });
+      if (chance(0.5)) this.flyTo(puntoSuelo());
       else this.flyTo(this.mgr.perches.random({ near: this.pos, maxDist: 30 }));
     }
   }

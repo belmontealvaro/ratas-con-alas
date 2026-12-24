@@ -6,8 +6,8 @@
 // =============================================================
 import * as THREE from 'three';
 import { CONFIG, PHRASES } from '../../config.js';
-import { HumanModel } from '../HumanModel.js';
-import { PATHS } from '../../world/layout.js';
+import { crearPersona } from '../modelos.js';
+import { PATHS, MAPA } from '../../world/layout.js';
 import { rand, pick, damp, dampAngle, chance } from '../../core/utils.js';
 import { ROLES } from './roles/index.js';
 
@@ -20,7 +20,7 @@ export class Human {
     this.role = role;
     this.R = ROLES[role];
     this.isKid = role === 'kid';
-    this.model = new HumanModel(this.R.model || {});
+    this.model = crearPersona({ ...(opts.model || this.R.model), rol: role });
     this.game.scene.add(this.model);
     this.pos = new THREE.Vector3();
     this.yaw = 0;
@@ -90,7 +90,7 @@ export class Human {
     this.game.platforms.push(this.platform);
   }
 
-  headY() { return (this.model.headTopLocal() + (this.model._s.sit > 0.5 ? -0.43 : 0)) * this.model.scale.y; }
+  headY() { return (this.model.headTopLocal() + (this.model._s.sit > 0.5 ? -(this.model.bajaSentada ?? 0.43) : 0)) * this.model.scale.y; }
 
   say(list, dur = 2.2) { this.game.bubbles?.say(this, pick(list), dur); }
 
@@ -126,9 +126,7 @@ export class Human {
     if (!n || !l) return false;
     const crossing = (n.tag === 'sidewalk' && l.tag === 'square') || (l.tag === 'sidewalk' && n.tag === 'square');
     if (!crossing) return false;
-    const r = Math.max(Math.abs(this.pos.x), Math.abs(this.pos.z));
-    if (r < 23.5 || r > 34) return false;
-    if (r > 25.2 && r < 32) return false; // ya está cruzando: que acabe
+    if (!MAPA.esperaCruce(this.pos.x, this.pos.z)) return false; // lejos, o ya cruzando: que acabe
     return this.game.cars?.list.some((c) => c.pos.distanceTo(this.pos) < 10 && c.speed > 2) ?? false;
   }
 
@@ -171,7 +169,8 @@ export class Human {
     this.splats++;
     this.angry = H.angryTime;
     this.hurry = 10;
-    this.say(PHRASES.pooped);
+    this.say(this.R.frases?.pooped || PHRASES.pooped);
+    this.R.onPooped?.(this);
     this.game.audio?.yell(this.isKid);
     clearTimeout(this._wipeT);
     this._wipeT = setTimeout(() => {
@@ -183,7 +182,8 @@ export class Human {
   onHeadLanding() {
     this.annoy = 1.6;
     this.game.events.emit('ride', { human: this });
-    if (this.isKid) this.say(['¡Mamá, mira!', '¡Tengo una paloma!']);
+    if (this.R.frases?.head) this.say(this.R.frases.head);
+    else if (this.isKid) this.say(['¡Mamá, mira!', '¡Tengo una paloma!']);
     else this.say(['¿Qué tengo en la cabeza?', '¡Quita, bicho!', 'Ay, ay, ay…']);
   }
 

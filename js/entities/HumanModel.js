@@ -12,12 +12,12 @@ const mats = new Map();
 const M = (c) => { if (!mats.has(c)) mats.set(c, new THREE.MeshStandardMaterial({ color: c, roughness: 0.85 })); return mats.get(c); };
 
 export class HumanModel extends THREE.Group {
-  constructor({ kid = false, granny = false, tourist = false, busker = false } = {}) {
+  constructor({ kid = false, granny = false, tourist = false, busker = false, director = false } = {}) {
     super();
     const skin = pick(SKIN);
     const hair = granny ? 0xd8d8d8 : pick(HAIR);
-    const top = granny ? 0x6a4a7a : pick(TOPS);
-    const bottom = granny ? 0x4a4a5a : pick(BOTTOMS);
+    const top = granny ? 0x6a4a7a : director ? 0x27364f : pick(TOPS);
+    const bottom = granny ? 0x4a4a5a : director ? 0x1f2a3d : pick(BOTTOMS);
     const shoes = pick([0x1a1a1a, 0x5a3a22, 0xe8e8e8]);
 
     const add = (p, geo, color, x = 0, y = 0, z = 0) => {
@@ -47,7 +47,7 @@ export class HumanModel extends THREE.Group {
     this.head = add(this.headG, new THREE.SphereGeometry(0.13, 12, 10).translate(0, 0.17, 0), skin);
     add(this.headG, new THREE.SphereGeometry(0.135, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55).translate(0, 0.19, -0.01), hair);
     for (const s of [-1, 1]) add(this.headG, new THREE.SphereGeometry(0.018, 6, 4), 0x1a1a1a, s * 0.05, 0.19, 0.12);
-    if (granny || Math.random() < 0.2) {
+    if (granny || (!director && Math.random() < 0.2)) {
       // sombrero / boina
       add(this.headG, new THREE.CylinderGeometry(0.15, 0.15, 0.05, 12).translate(0, 0.31, 0), granny ? 0x3a2a4a : pick(TOPS));
     }
@@ -81,6 +81,12 @@ export class HumanModel extends THREE.Group {
       this.torso.add(this.accordion);
       this.accK = [k1, k2];
       add(this.headG, new THREE.CylinderGeometry(0.15, 0.15, 0.05, 12).translate(0, 0.31, 0), 0x2a2a2a);
+    }
+    if (director) {
+      // camisa, corbata y carpeta
+      add(this.torso, new THREE.BoxGeometry(0.15, 0.36, 0.02).translate(0, 0.39, 0.12), 0xf4f4f0);
+      add(this.torso, new THREE.BoxGeometry(0.05, 0.32, 0.02).translate(0, 0.39, 0.135), 0xb03a3a);
+      add(this.arms[0].userData.el, new THREE.BoxGeometry(0.05, 0.32, 0.24).translate(0, -0.3, 0.08), 0xd9a03a);
     }
     if (granny) {
       // bolsa de pan

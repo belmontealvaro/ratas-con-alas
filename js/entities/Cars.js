@@ -2,21 +2,22 @@
 // cebra y ante otros coches. Se puede cagar en ellos o viajar en el techo.
 import * as THREE from 'three';
 import { CONFIG, PHRASES } from '../config.js';
-import { LAYOUT } from '../world/layout.js';
+import { LAYOUT, MAPA } from '../world/layout.js';
 import { mat, box, mesh, damp, pick, rand } from '../core/utils.js';
+import { G } from '../graficos/registro.js';
 
 const COLORS = [0xc0392b, 0x2e86c1, 0xf4d03f, 0xecf0f1, 0x27ae60, 0x34495e, 0xe67e22, 0x8e44ad];
 
 // Recorrido: rectángulo con esquinas redondeadas, sentido antihorario visto desde arriba
 function buildLane() {
-  const { half: h, cornerR: r } = LAYOUT.carLane;
+  const { x0, x1, z0, z1, cornerR: r } = LAYOUT.carLane;
   const pts = [];
   const seg = (ax, az, bx, bz, n) => { for (let i = 0; i < n; i++) pts.push(new THREE.Vector3(ax + (bx - ax) * i / n, 0, az + (bz - az) * i / n)); };
   const arc = (cx, cz, a0, n) => { for (let i = 0; i < n; i++) { const a = a0 + (Math.PI / 2) * i / n; pts.push(new THREE.Vector3(cx + Math.cos(a) * r, 0, cz + Math.sin(a) * r)); } };
-  seg(h - r, h, -h + r, h, 20); arc(-h + r, h - r, Math.PI / 2, 6);
-  seg(-h, h - r, -h, -h + r, 20); arc(-h + r, -h + r, Math.PI, 6);
-  seg(-h + r, -h, h - r, -h, 20); arc(h - r, -h + r, -Math.PI / 2, 6);
-  seg(h, -h + r, h, h - r, 20); arc(h - r, h - r, 0, 6);
+  seg(x1 - r, z1, x0 + r, z1, 20); arc(x0 + r, z1 - r, Math.PI / 2, 6);
+  seg(x0, z1 - r, x0, z0 + r, 20); arc(x0 + r, z0 + r, Math.PI, 6);
+  seg(x0 + r, z0, x1 - r, z0, 20); arc(x1 - r, z0 + r, -Math.PI / 2, 6);
+  seg(x1, z0 + r, x1, z1 - r, 20); arc(x1 - r, z1 - r, 0, 6);
   return new THREE.CatmullRomCurve3(pts, true);
 }
 
@@ -67,6 +68,7 @@ class Car {
   }
 
   _build() {
+    if (G.vehiculos) return G.vehiculos.iniciar(this.game).enMarcha(this, this.mgr.list.length);
     const g = new THREE.Group();
     const paint = mat(this.color, { metalness: 0.4, roughness: 0.35 });
     const glass = mat(0x1d2833, { metalness: 0.6, roughness: 0.15 });
@@ -110,8 +112,7 @@ class Car {
     // peatones en la calzada delante
     for (const h of this.game.humans?.list || []) {
       if (h.seat) continue;
-      const r = Math.max(Math.abs(h.pos.x), Math.abs(h.pos.z));
-      if (r < 24.8 || r > 32.5) continue;
+      if (!MAPA.enCalzada(h.pos.x, h.pos.z)) continue;
       const d = ahead.distanceTo(h.pos);
       if (d < 4.5 || here.distanceTo(h.pos) < 3) want = 0;
     }
@@ -127,6 +128,7 @@ class Car {
     const tan = curve.getTangentAt(this.t);
     this.pos.copy(pt);
     this.group.rotation.y = Math.atan2(tan.x, tan.z);
+    this.rodar?.(this.speed * dt);      // ruedas (solo gráficos realistas)
     this.group.updateMatrixWorld();
     this.delta.subVectors(this.pos, prev);
   }
@@ -139,7 +141,8 @@ export class Cars {
     this.curve = buildLane();
     this.length = this.curve.getLength();
     this.list = [];
-    for (let i = 0; i < CONFIG.cars.count; i++) this.list.push(new Car(this, i / CONFIG.cars.count));
+    const n = MAPA.coches ?? CONFIG.cars.count;
+    for (let i = 0; i < n; i++) this.list.push(new Car(this, i / n));
   }
   update(dt) { for (const c of this.list) c.update(dt); }
 }

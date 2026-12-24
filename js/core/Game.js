@@ -13,6 +13,7 @@ import { EventBus } from './EventBus.js';
 import { TEX } from './utils.js';
 import { Input } from './Input.js';
 import { World } from '../world/World.js';
+import { MAPA } from '../world/layout.js';
 import { DayCycle } from '../systems/DayCycle.js';
 import { Weather } from '../systems/Weather.js';
 import { Items } from '../systems/Items.js';
@@ -31,6 +32,7 @@ import { HUD } from '../ui/HUD.js';
 import { PostFX } from '../systems/PostFX.js';
 import { Bubbles } from '../ui/Bubbles.js';
 import { Minimap } from '../ui/Minimap.js';
+import { G, Q } from '../graficos/registro.js';
 
 // [nombre, clase] — se actualizan en este orden
 const SYSTEMS = [
@@ -70,7 +72,7 @@ export class Game {
   }
 
   init() {
-    const r = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
+    const r = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: !(G.cielo && this.settings.postfx), powerPreference: 'high-performance' });
     r.setPixelRatio(this.pixelRatio());
     r.setSize(innerWidth, innerHeight, false);
     r.shadowMap.enabled = CONFIG.render.shadows && this.settings.shadows;
@@ -81,7 +83,8 @@ export class Game {
     this.renderer = r;
 
     this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.Fog(0xcfe3f0, CONFIG.render.fogNear, CONFIG.render.fogFar);
+    const fog = MAPA.niebla || { near: CONFIG.render.fogNear, far: CONFIG.render.fogFar };
+    this.scene.fog = new THREE.Fog(0xcfe3f0, fog.near, fog.far);
     this.camera = new THREE.PerspectiveCamera(CONFIG.camera.fov, innerWidth / innerHeight, 0.05, 400);
 
     // Calidad de texturas según la GPU y los ajustes
@@ -130,7 +133,7 @@ export class Game {
   }
 
   pixelRatio() {
-    return Math.min(devicePixelRatio, CONFIG.render.maxPixelRatio) * (this.settings.lowRes ? 0.6 : 1);
+    return Math.min(devicePixelRatio, Q.pixel ?? CONFIG.render.maxPixelRatio) * (this.settings.lowRes ? 0.6 : 1);
   }
 
   addScore(n, reason) {
@@ -166,9 +169,9 @@ export class Game {
 
   // Cámara del menú principal: vuelta lenta alrededor de la plaza
   _menuCamera() {
-    const a = this.time * 0.05 + 0.8;
-    this.camera.position.set(Math.sin(a) * 30, 14 + Math.sin(this.time * 0.1) * 2, Math.cos(a) * 30);
-    this.camera.lookAt(0, 3, 0);
+    const a = this.time * 0.05 + 0.8, C = MAPA.camaraMenu;
+    this.camera.position.set(C.x + Math.sin(a) * C.radio, C.alto + Math.sin(this.time * 0.1) * 2, C.z + Math.cos(a) * C.radio);
+    this.camera.lookAt(C.x, C.mira, C.z);
   }
 
   // Las figuras lejanas no proyectan sombra (ahorra mucho en GPUs modestas)

@@ -8,16 +8,17 @@
 // =============================================================
 import * as THREE from 'three';
 import { CONFIG, ITEM_TYPES } from '../config.js';
-import { PigeonModel } from './PigeonModel.js';
+
+import { crearPaloma } from './modelos.js';
 import { clamp, damp, dampAngle, wrapAngle } from '../core/utils.js';
-import { LAYOUT } from '../world/layout.js';
+import { LAYOUT, MAPA } from '../world/layout.js';
 
 const P = CONFIG.pigeon;
 
 export class Player {
   constructor(game) {
     this.game = game;
-    this.model = new PigeonModel(game.settings.variant || 'bluebar');
+    this.model = crearPaloma(game.settings.variant || 'bluebar');
     game.scene.add(this.model);
 
     this.pos = new THREE.Vector3(LAYOUT.spawn.x, 0, LAYOUT.spawn.z);
@@ -82,11 +83,11 @@ export class Player {
     else this._updateFly(dt, move, hasMove, fIn);
 
     // Límites del mundo
-    const LIM = 95;
-    if (Math.abs(this.pos.x) > LIM || Math.abs(this.pos.z) > LIM) {
-      this.pos.x = Math.max(-LIM, Math.min(LIM, this.pos.x));
-      this.pos.z = Math.max(-LIM, Math.min(LIM, this.pos.z));
-      if (!this._limitWarn || g.time - this._limitWarn > 4) { this._limitWarn = g.time; g.events.emit('toast', { text: 'Más allá no hay migas. Vuelve a la plaza.' }); }
+    const L = MAPA.limite;
+    if (this.pos.x < L.x0 || this.pos.x > L.x1 || this.pos.z < L.z0 || this.pos.z > L.z1) {
+      this.pos.x = clamp(this.pos.x, L.x0, L.x1);
+      this.pos.z = clamp(this.pos.z, L.z0, L.z1);
+      if (!this._limitWarn || g.time - this._limitWarn > 4) { this._limitWarn = g.time; g.events.emit('toast', { text: MAPA.textos.limite }); }
     }
 
     this._actions(dt);
@@ -435,7 +436,7 @@ export class Player {
 
   setVariant(v) {
     const old = this.model;
-    this.model = new PigeonModel(v);
+    this.model = crearPaloma(v);
     this.model.position.copy(old.position);
     this.model.rotation.copy(old.rotation);
     this.game.scene.add(this.model);

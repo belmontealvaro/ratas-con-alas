@@ -4,15 +4,17 @@ import * as THREE from 'three';
 import { mat, box, mesh, canvasTexture } from '../../core/utils.js';
 import { churchTexture } from '../textures.js';
 import { LAYOUT } from '../layout.js';
+import { G } from '../../graficos/registro.js';
+import { portada } from './churchRealista.js';
 
 export function buildChurch(ctx) {
   const C = LAYOUT.church;
   const front = C.z + C.d / 2;           // z de la fachada
   const stoneTex = churchTexture();
-  const stone = new THREE.MeshStandardMaterial({ map: stoneTex, roughness: 0.9 });
-  const trim = mat(0xefe4cc);
-  const darkWood = mat(0x4a2e1e);
-  const roofMat = mat(0x8a4a32);
+  const stone = new THREE.MeshStandardMaterial({ map: stoneTex, roughness: 0.9, userData: { superficie: 'silleria' } });
+  const trim = mat(0xefe4cc, { superficie: 'piedra' });
+  const darkWood = mat(0x4a2e1e, { superficie: 'madera' });
+  const roofMat = mat(0x8a4a32, { superficie: 'teja' });
 
   // Nave
   const nave = mesh(new THREE.BoxGeometry(C.w, C.h, C.d), stone, { x: C.x, y: C.h / 2, z: C.z });
@@ -38,12 +40,13 @@ export function buildChurch(ctx) {
   ctx.add(door);
   const arch = mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.3, 16, 1, false, 0, Math.PI), darkWood,
     { x: C.x - 1.5, y: 4.6, z: front + 0.05, rx: Math.PI / 2, rz: Math.PI / 2 });
-  ctx.add(arch);
+  if (G.superficies) portada(ctx, C, front, { trim, darkWood });
+  else ctx.add(arch);
   const archTrim = box(4, 0.4, 0.6, trim, { x: C.x - 1.5, y: 6.5, z: front + 0.2 });
   ctx.add(archTrim); ctx.solid(archTrim, 'church-ledge');
 
   // Rosetón
-  const rose = mesh(new THREE.CylinderGeometry(1.8, 1.8, 0.2, 24), mat(0x3b5b8a, { emissive: 0x1a2a4a, roughness: 0.3 }),
+  const rose = mesh(new THREE.CylinderGeometry(1.8, 1.8, 0.2, 24), G.superficies ? mat(0x182440, { emissive: 0x060a14, roughness: 0.15 }) : mat(0x3b5b8a, { emissive: 0x1a2a4a, roughness: 0.3 }),
     { x: C.x - 1.5, y: 10.5, z: front + 0.05, rx: Math.PI / 2 });
   ctx.add(rose);
   const roseRing = mesh(new THREE.TorusGeometry(1.8, 0.18, 6, 24), trim, { x: C.x - 1.5, y: 10.5, z: front + 0.12 });
@@ -114,7 +117,7 @@ export function buildChurch(ctx) {
     const t = i / 10;
     bellPts.push(new THREE.Vector2(0.25 + Math.pow(t, 2.2) * 0.75, -t * 1.5));
   }
-  const bell = mesh(new THREE.LatheGeometry(bellPts, 16), mat(0xb08d3a, { metalness: 0.8, roughness: 0.35, side: THREE.DoubleSide }));
+  const bell = mesh(new THREE.LatheGeometry(bellPts, 16), mat(0xb08d3a, { metalness: 0.8, roughness: 0.35, side: THREE.DoubleSide, superficie: 'laton' }));
   bellGroup.add(bell);
   bellGroup.add(box(1.6, 0.15, 0.15, darkWood, { y: 0.08 }));
   ctx.add(bellGroup);
@@ -166,7 +169,7 @@ export function buildChurch(ctx) {
     ctx.physics.addBox(tx - r, topY + 0.5, tz - r, tx + r, topY + 0.5 + (i + 1) * 1.6, tz + r, 'spire');
   }
   const crossY = topY + 6.5;
-  const iron = mat(0x2a2a2a, { metalness: 0.6, roughness: 0.4 });
+  const iron = mat(0x2a2a2a, { metalness: 0.6, roughness: 0.4, superficie: 'hierro' });
   const crossV = box(0.12, 1.6, 0.12, iron, { x: tx, y: crossY + 0.8, z: tz });
   const crossH = box(0.9, 0.12, 0.12, iron, { x: tx, y: crossY + 1.1, z: tz });
   ctx.add(crossV); ctx.add(crossH);

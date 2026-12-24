@@ -6,11 +6,12 @@
 //  Emite: 'nest-twig' { count }, 'nest-built'
 // =============================================================
 import * as THREE from 'three';
-import { LAYOUT } from '../world/layout.js';
+import { LAYOUT, MAPA } from '../world/layout.js';
 import { rand, mat } from '../core/utils.js';
+import { G } from '../graficos/registro.js';
 
 const NEED = 5;
-const KEY = 'palomas.nest';
+const KEY = 'palomas.nest' + MAPA.guardado;
 
 export class Nest {
   constructor(game) {
@@ -25,20 +26,21 @@ export class Nest {
     this.group = new THREE.Group();
     this.group.position.copy(this.pos);
     game.scene.add(this.group);
-    const twigMat = mat(0x7a5634);
+    const twigMat = mat(0x7a5634), V = G.vehiculos?.iniciar(game);
     this.sticks = [];
     for (let i = 0; i < NEED * 6; i++) {
       const a = (i / (NEED * 6)) * Math.PI * 2 * 3 + rand(-0.2, 0.2);
       const r = 0.17 + (i % 3) * 0.025;
-      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.01, rand(0.22, 0.32), 4), twigMat);
+      const m = V ? V.palito(rand(0.22, 0.32)) : new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.01, rand(0.22, 0.32), 4), twigMat);
       m.position.set(Math.cos(a) * r, 0.02 + Math.floor(i / 10) * 0.025, Math.sin(a) * r);
       m.rotation.set(Math.PI / 2 + rand(-0.12, 0.12), 0, a + Math.PI / 2 + rand(-0.25, 0.25));
+      if (V) m.rotation.set(Math.PI / 2 + rand(-0.14, 0.14), rand(-0.45, 0.45) - a, 0, 'YXZ');   // rodeando el cuenco
       m.castShadow = true;
       this.group.add(m);
       this.sticks.push(m);
     }
     // cuenco de paja/barro
-    this.bowl = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.06, 6, 16), mat(0x6b4a2e, { roughness: 1 }));
+    this.bowl = V ? V.cuencoNido() : new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.06, 6, 16), mat(0x6b4a2e, { roughness: 1 }));
     this.bowl.rotation.x = -Math.PI / 2; this.bowl.scale.z = 0.7; this.bowl.position.y = 0.04;
     this.bowl.castShadow = true;
     this.group.add(this.bowl);
@@ -90,7 +92,7 @@ export class Nest {
       g.addScore(80, 'nido');
       g.audio?.success();
       g.events.emit('nest-built', {});
-      g.events.emit('toast', { text: '¡Nido terminado! Ya tienes casa en el campanario', big: true });
+      g.events.emit('toast', { text: `¡Nido terminado! Ya tienes casa en ${MAPA.textos.nido}`, big: true });
     } else {
       g.events.emit('toast', { text: `Ramita al nido: ${this.count}/${NEED}` });
     }

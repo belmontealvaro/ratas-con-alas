@@ -34,10 +34,13 @@ export function seeded(seed = 1) {
 
 // Atajos de materiales y mallas
 const matCache = new Map();
-export function mat(color, opts = {}) {
-  const key = color + JSON.stringify(opts);
+// opts.superficie dice de qué está hecho ('estuco', 'madera'…): solo lo usan los gráficos realistas
+export function mat(color, { superficie, ...opts } = {}) {
+  const key = color + (superficie || '') + JSON.stringify(opts);
   if (!matCache.has(key)) {
-    matCache.set(key, new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0, ...opts }));
+    const m = new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0, ...opts });
+    if (superficie) m.userData.superficie = superficie;
+    matCache.set(key, m);
   }
   return matCache.get(key);
 }

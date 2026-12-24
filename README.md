@@ -5,7 +5,7 @@
 ![Ratas con Alas](media/portada.png)
 
 Juego de navegador (teclado y ratón) hecho con Three.js y módulos ES, sin paso de compilación.
-Abre `index.html` desde cualquier servidor estático (`python3 -m http.server`) y a jugar.
+Para jugar en local: `python servidor.py` y abre http://localhost:8771.
 
 ## Controles
 
@@ -24,6 +24,22 @@ Abre `index.html` desde cualquier servidor estático (`python3 -m http.server`) 
 | Rueda | Zoom de cámara |
 | H / P / M / Esc | Ayuda / modo foto / silencio / pausa |
 
+## Mapas
+
+Se eligen en el menú y cada uno guarda su propio progreso (`?mapa=plaza` o `?mapa=residencia` en la URL también vale):
+
+- **La plaza**: la plaza del pueblo, con su iglesia y su campanario.
+- **La residencia**: el patio andaluz de una residencia de estudiantes, con la residencia de mayores y el hospital de al lado.
+
+## Gráficos
+
+Se eligen en el menú (o con `?graficos=clasico|alto|ultra`) y la página se recarga:
+
+- **Clásico**: el aspecto original, dibujado por código. No descarga nada extra.
+- **Alto** y **Ultra**: texturas fotográficas, cielo físico, sombras en cascada, personas con esqueleto, paloma con plumas y vegetación con viento.
+
+Los niveles están en `js/data/calidad.js`. Cada pieza vive en `js/graficos/<pieza>/` y exporta `preparar(Q)`; si una falla, esa parte se ve en clásico. Para depurar una sola: `?graficos=ultra&solo=paloma`.
+
 ## Estructura
 
 ```
@@ -39,11 +55,13 @@ js/
     utils.js          helpers de matemáticas, mallas y texturas
   world/
     World.js          monta el escenario con "builders" y fusiona mallas estáticas
-    layout.js         ★ dónde está cada cosa (datos puros) + grafo de caminos peatonales
+    layout.js         reexporta los datos del mapa elegido
+    mapas/            ★ un archivo por mapa (datos puros): plaza, residencia · index.js elige · caminos.js ayuda con el grafo
     Physics.js        colisiones: cajas, cilindros y anillos con tapa posable
     Perches.js        posaderos en altura para la IA
     textures.js       texturas procedurales (canvas)
-    builders/         ground, buildings, church, fountain, statue, props, cafe
+    builders/         ground, buildings, church, fountain, statue, props, cafe (plaza)
+    builders/residencia/  terreno, residencia, patio, fuente, mayores, hospital, mural, entorno, mobiliario, piezas
   entities/
     PigeonModel.js    malla y animación de paloma (jugador y NPC)
     Player.js         controlador de la paloma del jugador
@@ -52,9 +70,11 @@ js/
     humans/
       Humans.js       gestor: crea a todos a partir de los roles
       Human.js        lo común: andar, reaccionar a la caca, paraguas, globo, cabeza posable
-      roles/          ★ un archivo por rol: walker, kid, feeder, reader, diner, tourist, busker
+      roles/          ★ un archivo por rol: walker, kid, feeder, reader, diner, tourist, busker, director
     Cars.js           coches con recorrido y frenado
     Cats.js           el gato que acecha
+  graficos/             ★ piezas realistas: superficies, fachadas, cielo, paloma, persona, vegetacion, vehiculos
+    registro.js         nivel elegido (Q) y piezas cargadas (G) · calentar.js precompila sombreadores
   systems/
     DayCycle.js       sol, cielo, farolas, ventanas encendidas
     Weather.js        nubes y lluvia (tecla L)
@@ -66,7 +86,8 @@ js/
     Missions.js       progreso y guardado de misiones
     Audio.js          sonidos sintetizados con WebAudio
     FX.js             partículas, plumas, corazones
-  data/missions.js    ★ lista de misiones (datos)
+  data/missions.js    ★ misiones de la plaza (datos)
+  data/misiones-residencia.js  ★ misiones de la residencia
   ui/HUD.js           marcador, misiones, indicador de objetivo, menús
   ui/Bubbles.js       bocadillos y puntos flotantes
   ui/Minimap.js       minimapa
@@ -74,6 +95,7 @@ js/
 
 ## Cómo ampliar
 
+- **Nuevo mapa**: copia `js/world/mapas/residencia.js` (medidas, caminos, zonas de la IA, minimapa y textos), regístralo en `mapas/index.js`, crea sus builders en `builders/<mapa>/` y elígelos en `World.js`. Los builders deben dejar en `ctx.anchors`: `fountain`, `belfry` (dónde va el nido), `highestPoint`, `benches`, `cafeTables` y `statue` o `foco`. Los muros solo pueden ser cajas alineadas con los ejes o cilindros.
 - **Ajustar el juego**: casi todo está en `js/config.js` (velocidades, energía, número de NPCs, duración del día…).
 - **Nueva misión**: añade una entrada en `js/data/missions.js`. Usa un `event` del bus (ver abajo) con un `filter`, o un `check(game)` que se sondea cada frame.
 - **Nuevo objeto en el escenario**: crea un builder en `js/world/builders/` (recibe `ctx`), y añádelo a `BUILDERS` en `World.js`. Con `ctx.solid(mesh, 'etiqueta')` cualquier malla pasa a ser sólida y posable. Con `ctx.interactable({...})` responde a la tecla E. Marca con `userData.dynamic = true` lo que se anime (para que no se fusione).
@@ -85,8 +107,20 @@ js/
 
 ### Eventos del bus
 
-`eat, pickup, drop, poop, splat, land, takeoff, bathe, drink, coo, court, bell, rummage, binned, steal, deliver, photobomb, balloon, tip, nest-twig, nest-built, combo, ride, ride-car, cat-catch, cat-miss, cat-scared, bonk, feeder-throw, score, mission, toast`
+`eat, pickup, drop, poop, splat, land, takeoff, bathe, drink, coo, court, bell, rummage, binned, steal, deliver, photobomb, balloon, tip, timbre, director, nest-twig, nest-built, combo, ride, ride-car, cat-catch, cat-miss, cat-scared, bonk, feeder-throw, score, mission, toast`
 
 ### Robustez
 
 Cada sistema se actualiza dentro de un `try/catch`: si uno falla, se registra en consola y el resto del juego sigue. Lo mismo para cada NPC, humano, gato y para cada sonido. `window.__game` da acceso a todo desde la consola para depurar (p. ej. `__game.day.setHour(22)` o `__game.player.teleport(0, 20, 0)`).
+
+## Créditos
+
+Los contornos de los edificios del mapa de la residencia parten de datos de © colaboradores de OpenStreetMap (ODbL). El aspecto clásico, el mural y los sonidos están generados por código.
+
+Los gráficos realistas usan recursos libres que conservan su propia licencia, detallados en `assets/*/CREDITOS.md`: texturas y modelos CC0 de Poly Haven y ambientCG, y avatares de Microsoft Rocketbox (MIT, aviso en `assets/persona/LICENSE-rocketbox.txt`).
+
+## Licencia
+
+Código público bajo la licencia [PolyForm Noncommercial 1.0.0](LICENSE.md): puedes jugarlo, estudiarlo, modificarlo y compartirlo, pero no usarlo con fines comerciales (nada de venderlo, cobrar por él, meterle anuncios ni publicarlo en tiendas de pago). Las copias deben conservar el aviso de autoría y la licencia.
+
+© 2026 Álvaro Belmonte. Para cualquier uso comercial hace falta permiso expreso del autor.

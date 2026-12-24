@@ -2,6 +2,7 @@
 // planeando y corazones. Todo con pools: no crea objetos en caliente.
 import * as THREE from 'three';
 import { rand } from '../core/utils.js';
+import { G } from '../graficos/registro.js';
 
 const N = 900;
 
@@ -20,6 +21,7 @@ export class FX {
     g.setAttribute('color', new THREE.BufferAttribute(this.col, 3));
     this.geo = g;
     this.points = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.06, vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false }));
+    G.cielo?.redondear(this.points.material);
     this.points.frustumCulled = false;
     for (let i = 0; i < N; i++) this.pos[i * 3 + 1] = -100;
     game.scene.add(this.points);

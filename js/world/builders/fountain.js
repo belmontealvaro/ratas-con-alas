@@ -4,12 +4,14 @@
 import * as THREE from 'three';
 import { mat, mesh, rand } from '../../core/utils.js';
 import { LAYOUT } from '../layout.js';
+import { G } from '../../graficos/registro.js';
+import { torno } from './torno.js';
 
 export function buildFountain(ctx) {
   const F = LAYOUT.fountain;
-  const stone = mat(0xcfc5b0, { roughness: 0.8 });
-  const stoneDark = mat(0xb3a891, { roughness: 0.85 });
-  const g = new THREE.Group();
+  const stone = mat(0xcfc5b0, { roughness: 0.8, superficie: 'piedra' });
+  const stoneDark = mat(0xb3a891, { roughness: 0.85, superficie: 'piedra' });
+  const g =new THREE.Group();
   g.position.set(F.x, 0, F.z);
   ctx.add(g);
 
@@ -18,7 +20,7 @@ export function buildFountain(ctx) {
   g.add(mesh(new THREE.CylinderGeometry(F.rIn, F.rIn, F.rim, 48, 1, true), stoneDark, { y: F.rim / 2 }));
   const rimTop = mesh(new THREE.RingGeometry(F.rIn, F.rOut + 0.04, 48, 1), stone, { y: F.rim, rx: -Math.PI / 2 });
   g.add(rimTop);
-  const floorM = mesh(new THREE.CircleGeometry(F.rIn, 48), mat(0x6f8f8a), { y: F.floor, rx: -Math.PI / 2 });
+  const floorM = mesh(new THREE.CircleGeometry(F.rIn, 48), mat(0x6f8f8a, { superficie: 'gresite' }), { y: F.floor, rx: -Math.PI / 2 });
   g.add(floorM);
 
   ctx.physics.addRing(F.x, F.z, F.rIn, F.rOut, 0, F.rim, 'fountain-rim');
@@ -33,7 +35,7 @@ export function buildFountain(ctx) {
   }
 
   // Columna y tazas
-  const lathe = (pts, m, y) => mesh(new THREE.LatheGeometry(pts.map(([x, yy]) => new THREE.Vector2(x, yy)), 32), m, { y });
+  const lathe = (pts, m, y) => mesh(torno(pts, 32), m, { y });
   g.add(lathe([[0.9, 0], [0.7, 0.2], [0.45, 0.4], [0.4, 1.2], [0.5, 1.3]], stone, F.floor));
   g.add(lathe([[0.3, 0], [1.0, 0.05], [1.6, 0.18], [1.65, 0.3], [1.5, 0.3], [0.9, 0.2], [0.3, 0.2]], stone, 1.45));
   g.add(lathe([[0.25, 0], [0.22, 0.8], [0.3, 0.9]], stone, 1.65));
@@ -49,6 +51,7 @@ export function buildFountain(ctx) {
   const waterGeo = new THREE.RingGeometry(0.05, F.rIn, 64, 10);
   const waterMat = new THREE.MeshStandardMaterial({
     color: 0x4b9fc4, transparent: true, opacity: 0.78, roughness: 0.08, metalness: 0.15,
+    userData: { superficie: 'agua', opciones: { anillo: [F.x, F.z, 1.8] } },
   });
   const water = mesh(waterGeo, waterMat, { y: F.water, rx: -Math.PI / 2, cast: false });
   water.userData.dynamic = true;
@@ -96,6 +99,7 @@ export function buildFountain(ctx) {
   const pGeo = new THREE.BufferGeometry();
   pGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   const pMat = new THREE.PointsMaterial({ color: 0xdff3ff, size: 0.07, transparent: true, opacity: 0.8, depthWrite: false });
+  G.superficies?.gotas(pMat);
   const points = new THREE.Points(pGeo, pMat);
   points.frustumCulled = false;
   g.add(points);

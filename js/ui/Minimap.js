@@ -1,7 +1,9 @@
 // Minimapa (esquina inferior derecha). Norte arriba. Tecla N: mostrar/ocultar.
+import { MAPA } from '../world/layout.js';
+
 const SIZE = 168;
 const RANGE = 40;   // metros desde el centro hasta el borde
-const WORLD = 100;  // el mapa base cubre ±WORLD metros
+const WORLD = MAPA.minimapa.alcance;  // el mapa base cubre ±WORLD metros
 const K = SIZE / 2 / RANGE;  // píxeles por metro
 
 export class Minimap {
@@ -30,9 +32,10 @@ export class Minimap {
     c.width = c.height = W * dpr;
     const g = c.getContext('2d');
     g.scale(dpr, dpr);
-    g.fillStyle = '#3d444c'; g.fillRect(0, 0, W, W);                       // asfalto
-    const sq = (h, col) => { const [x, y] = this._b(-h, -h); g.fillStyle = col; g.fillRect(x, y, 2 * h * K, 2 * h * K); };
-    sq(35, '#a9a091'); sq(32, '#3d444c'); sq(25, '#c9bfae');                // acera, calzada, plaza
+    g.fillStyle = MAPA.minimapa.fondo; g.fillRect(0, 0, W, W);
+    for (const [r, col] of MAPA.minimapa.zonas) {
+      const [x, y] = this._b(r.x0, r.z0); g.fillStyle = col; g.fillRect(x, y, (r.x1 - r.x0) * K, (r.z1 - r.z0) * K);
+    }
     g.fillStyle = '#7d6a5a';
     for (const col of this.game.world.physics.colliders) {
       if (!['roof', 'church-roof', 'bell-tower'].includes(col.tag) || col.type !== 'box') continue;
@@ -41,9 +44,7 @@ export class Minimap {
     }
     const A = this.game.world.anchors;
     const dot = (x, z, r, col) => { const [px, py] = this._b(x, z); g.fillStyle = col; g.beginPath(); g.arc(px, py, r, 0, 7); g.fill(); };
-    dot(0, 0, 4.2 * K, '#e7dfcf'); dot(0, 0, 3.7 * K, '#4b9fc4');
-    dot(A.statue.x, A.statue.z, 3, '#5f7d63');
-    dot(A.kiosk.x, A.kiosk.z, 3.5, '#2e5d4b');
+    for (const p of MAPA.minimapa.puntos(A)) dot(...p);
     for (const t of A.cafeTables) dot(t.x, t.z, 2, '#c0392b');
     this.baseSize = W;
     return c;
@@ -57,7 +58,7 @@ export class Minimap {
     const g = this.ctx, G = this.game;
     const P = G.player.pos;
     this.center = { x: P.x, z: P.z };
-    g.fillStyle = '#3d444c'; g.fillRect(0, 0, SIZE, SIZE);
+    g.fillStyle = MAPA.minimapa.fondo; g.fillRect(0, 0, SIZE, SIZE);
     const [bx, by] = this._b(P.x, P.z);
     g.drawImage(this.base, SIZE / 2 - bx, SIZE / 2 - by, this.baseSize, this.baseSize);
     const dot = (x, z, r, col) => { const [px, py] = this._p(x, z); g.fillStyle = col; g.beginPath(); g.arc(px, py, r, 0, 7); g.fill(); };

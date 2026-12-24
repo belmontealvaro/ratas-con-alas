@@ -1,6 +1,10 @@
 // Interfaz: marcador, barras, misiones, avisos, menús de inicio y pausa.
+import { NIVELES } from '../data/calidad.js';
+import { Q, cambiarGraficos } from '../graficos/registro.js';
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
+import { MAPA } from '../world/layout.js';
+import { MAPAS, cambiarMapa } from '../world/mapas/index.js';
 import { PIGEON_VARIANTS } from '../entities/PigeonModel.js';
 
 const $ = (id) => document.getElementById(id);
@@ -50,6 +54,16 @@ export class HUD {
 
   _setupMenu() {
     const g = this.game, s = g.settings, e = this.el;
+    // selector de mapa
+    const maps = $('maps');
+    maps.innerHTML = Object.values(MAPAS).map((m) => `<button class="mapbtn${m === MAPA ? ' on' : ''}" data-m="${m.id}" aria-pressed="${m === MAPA}">${esc(m.nombre)}${m.enObras ? '<small>en construcción</small>' : ''}</button>`).join('');
+    maps.addEventListener('click', (ev) => { const b = ev.target.closest('.mapbtn'); if (b) cambiarMapa(g, b.dataset.m); });
+    // selector de gráficos
+    const graf = $('graficos');
+    graf.innerHTML = Object.entries(NIVELES).map(([k, n]) => `<button class="mapbtn${k === Q.id ? ' on' : ''}" data-g="${k}" aria-pressed="${k === Q.id}">${esc(n.nombre)}</button>`).join('');
+    graf.addEventListener('click', (ev) => { const b = ev.target.closest('.mapbtn'); if (b) cambiarGraficos(g, b.dataset.g); });
+    if (MAPA.entradilla) $('lede').textContent = MAPA.entradilla + (MAPA.enObras ? ' Mapa en construcción: ya se puede jugar, pero cambiará.' : '');
+
     // selector de plumaje
     e.variants.innerHTML = Object.entries(PIGEON_VARIANTS).map(([k, v]) => {
       const c = (n) => '#' + n.toString(16).padStart(6, '0');
@@ -133,7 +147,7 @@ export class HUD {
       const s = m.state.get(d.id);
       const pct = Math.round((s.progress / d.goal) * 100);
       return `<li><b>${esc(d.title)}</b><small>${esc(d.desc)}</small>${d.goal > 1 ? `<i style="--p:${pct}%"></i><em>${s.progress}/${d.goal}</em>` : ''}</li>`;
-    }).join('') : '<li><b>¡Reina de la plaza!</b><small>Has completado todas las misiones. Sigue haciendo el ganso… digo, la paloma.</small></li>');
+    }).join('') : `<li><b>${esc(MAPA.textos.todo)}</b><small>Has completado todas las misiones. Sigue haciendo el ganso… digo, la paloma.</small></li>`);
   }
 
   renderDone() {

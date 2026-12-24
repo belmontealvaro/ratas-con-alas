@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { mat, mesh, box, canvasTexture } from '../../core/utils.js';
 import { LAYOUT } from '../layout.js';
+import { G, Q } from '../../graficos/registro.js';
+import { esculpir } from './statueRealista.js';
 
 export function buildStatue(ctx) {
   const S = LAYOUT.statue;
@@ -11,8 +13,8 @@ export function buildStatue(ctx) {
   g.rotation.y = S.ry;
   ctx.add(g);
 
-  const stone = mat(0xd6cfbf);
-  const bronze = mat(0x5f7d63, { metalness: 0.55, roughness: 0.45 });
+  const stone = mat(0xd6cfbf, { superficie: 'pedestal' });
+  const bronze = mat(0x5f7d63, { metalness: 0.55, roughness: 0.45, superficie: 'bronce' });
 
   // Pedestal escalonado
   const b1 = box(3, 0.4, 3, stone, { y: 0.2 }); g.add(b1); ctx.solid(b1, 'statue-base');
@@ -34,6 +36,22 @@ export function buildStatue(ctx) {
   // Figura
   const top = 2.85;
   const fig = new THREE.Group(); fig.position.y = top; g.add(fig);
+  if (G.superficies) fig.add(mesh(esculpir(Q.modelos > 1 ? 0.026 : 0.036), bronze));
+  else figuraClasica(fig, bronze);
+
+  // Colisiones de la figura (en coords de mundo)
+  const top3 = top + 0.0;
+  ctx.physics.addCyl(S.x, S.z, 0.55, top3, top3 + 2.6, 'statue');
+  ctx.physics.addCyl(S.x, S.z, 0.42, top3 + 2.6, top3 + 3.4, 'statue-head');
+  // Mano levantada (posadero) — posición aproximada en mundo
+  const hand = new THREE.Vector3(0.5 + Math.sin(0.6) * 0.95, 2.35 + Math.cos(0.6) * 0.95, 0);
+  hand.applyAxisAngle(new THREE.Vector3(0, 1, 0), S.ry);
+  ctx.physics.addCyl(S.x + hand.x, S.z + hand.z, 0.16, top + hand.y - 0.2, top + hand.y + 0.06, 'statue-hand');
+
+  ctx.anchors.statue = { x: S.x, z: S.z, headY: top3 + 3.4 };
+}
+
+function figuraClasica(fig, bronze) {
   // Abrigo (cono truncado) y piernas
   fig.add(mesh(new THREE.CylinderGeometry(0.42, 0.62, 1.7, 10), bronze, { y: 0.95 }));
   fig.add(box(0.3, 0.2, 0.5, bronze, { x: -0.18, y: 0.1, z: 0.1 }));
@@ -52,15 +70,4 @@ export function buildStatue(ctx) {
   // Otro brazo con libro
   fig.add(mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.85, 8), bronze, { x: -0.5, y: 1.95, z: 0.1, rz: 0.15 }));
   fig.add(box(0.3, 0.4, 0.08, bronze, { x: -0.52, y: 1.55, z: 0.25 }));
-
-  // Colisiones de la figura (en coords de mundo)
-  const top3 = top + 0.0;
-  ctx.physics.addCyl(S.x, S.z, 0.55, top3, top3 + 2.6, 'statue');
-  ctx.physics.addCyl(S.x, S.z, 0.42, top3 + 2.6, top3 + 3.4, 'statue-head');
-  // Mano levantada (posadero) — posición aproximada en mundo
-  const hand = new THREE.Vector3(0.5 + Math.sin(0.6) * 0.95, 2.35 + Math.cos(0.6) * 0.95, 0);
-  hand.applyAxisAngle(new THREE.Vector3(0, 1, 0), S.ry);
-  ctx.physics.addCyl(S.x + hand.x, S.z + hand.z, 0.16, top + hand.y - 0.2, top + hand.y + 0.06, 'statue-hand');
-
-  ctx.anchors.statue = { x: S.x, z: S.z, headY: top3 + 3.4 };
 }

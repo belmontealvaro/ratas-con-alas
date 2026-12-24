@@ -1,8 +1,10 @@
 // Ciclo día/noche: sol, cielo degradado, niebla, farolas y estrellas.
+import { MAPA } from '../world/layout.js';
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { clamp, lerp, rand } from '../core/utils.js';
 import { cloudTexture } from '../world/textures.js';
+import { G } from '../graficos/registro.js';
 
 // Paleta del cielo por hora: [hora, cénit, horizonte, luzSol, intensidadSol, ambiente]
 const KEYS = [
@@ -22,6 +24,7 @@ export class DayCycle {
     this.game = game;
     this.hours = CONFIG.day.startHour;
     this.speed = 24 / CONFIG.day.lengthSeconds; // horas por segundo
+    if (G.cielo) { this.real = G.cielo.crear(game); return; }   // gráficos realistas: manda G.cielo
     const scene = game.scene;
 
     this.hemi = new THREE.HemisphereLight(0xcfe6ff, 0x8a7a60, 0.8);
@@ -109,8 +112,10 @@ export class DayCycle {
 
     // Iluminación ornamental: fuente (azulada) y estatua (foco cálido)
     this.fountainLight = new THREE.PointLight(0x7fc4ff, 0, 9, 1.5);
-    this.fountainLight.position.set(0, 0.9, 0);
-    const st = game.world.anchors.statue;
+    const fo = game.world.anchors.fountain || { x: 0, z: 0 };
+    this.fountainLight.position.set(fo.x, 0.9, fo.z);
+    // (en los mapas sin estatua, el foco ilumina lo que diga anchors.foco)
+    const st = game.world.anchors.statue || game.world.anchors.foco;
     this.statueLight = new THREE.SpotLight(0xffe0b0, 0, 14, 0.45, 0.5, 1.2);
     this.statueLight.position.set(st.x + 3.5, 0.3, st.z + 3.5);
     this.statueLight.target.position.set(st.x, 4.5, st.z);
@@ -125,6 +130,7 @@ export class DayCycle {
   update(dt) {
     this.setHour(this.hours + dt * this.speed);
     const h = this.hours;
+    if (this.real) { this.real.update(dt, h); return; }
     let i = 0;
     while (i < KEYS.length - 2 && KEYS[i + 1][0] <= h) i++;
     const a = KEYS[i], b = KEYS[i + 1];
@@ -143,8 +149,8 @@ export class DayCycle {
     this.skyUniforms.top.value.copy(cTop);
     this.skyUniforms.bottom.value.copy(cBot);
     this.game.scene.fog.color.copy(cBot);
-    this.game.scene.fog.far = lerp(CONFIG.render.fogFar, 75, rain);
-    this.game.scene.fog.near = lerp(CONFIG.render.fogNear, 15, rain);
+    this.game.scene.fog.far = lerp(MAPA.niebla?.far ?? CONFIG.render.fogFar, 75, rain);
+    this.game.scene.fog.near = lerp(MAPA.niebla?.near ?? CONFIG.render.fogNear, 15, rain);
 
     this.sun.color.copy(cSun);
     this.sun.intensity = lerp(a[4], b[4], t) * (1 - cloud * 0.72);
